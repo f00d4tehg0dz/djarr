@@ -46,6 +46,10 @@ Usually Icecast refusing the request. If you're on an old build, it's big cookie
 
 Normal on CPU. A full episode can take 15 to 40 minutes. If it fails, the error is shown on the episode in **Admin → Talk channel**. Make sure the brain test passes first.
 
+## "nvidia-container-cli: initialization error" on start
+
+The NVIDIA `acestep` block is switched on but there's no NVIDIA GPU. Comment it back out, or use the Intel block if you've got an Arc card.
+
 ## AI music channel is silent
 
 It stays quiet until at least one song is rendered. In **Admin → AI music**:

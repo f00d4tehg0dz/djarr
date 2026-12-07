@@ -96,6 +96,16 @@ docker compose --profile aimusic up -d --build
 
 This builds ACE-Step from source at a pinned release and downloads its models (several GB) on first start. You need an NVIDIA GPU and the NVIDIA Container Toolkit.
 
+**Intel Arc** (A770, B570, B580 and friends): use the prebuilt XPU image instead.
+
+```sh
+docker compose --profile aimusic-intel up -d
+```
+
+It needs `/dev/dri` passed into the container (the compose file does that) and recent Intel GPU drivers on the host. The logs say which GPU it found at startup; if it says "No Intel GPU visible" it's running on the CPU, which works but is very slow. On TrueNAS use the Intel block in the app YAML. Battlemage support in PyTorch is new, so if renders fail on a B-series card, check the `acestep` logs and let me know.
+
+**AMD**: not packaged yet. ACE-Step does run on ROCm, so the console can point at an ACE-Step server you run yourself.
+
 | GPU memory | Settings |
 | --- | --- |
 | 6 GB or less | `ACESTEP_LM_MODEL=` (empty), and untick "Let the engine plan each song" |

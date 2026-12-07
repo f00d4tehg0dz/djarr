@@ -87,11 +87,26 @@ services:
       - "8480:80"
     depends_on: [controller, icecast]
 
-  # Optional: the AI music channel's music model (ACE-Step 1.5). Needs an NVIDIA
-  # GPU passed through to apps (Apps → Configuration → Settings → GPU). Remove
-  # the # signs to enable, build the image once on a PC with:
+  # Optional: the AI music channel's music model (ACE-Step 1.5). Pick the one
+  # that matches your GPU and remove its # signs (only one of them). The console
+  # already looks for it at http://acestep:8001. No GPU? Leave both commented out.
+  #
+  # Intel Arc (A-series, B570, B580). Pass the GPU through to apps first
+  # (Apps > Configuration > Settings > GPU).
+  # acestep:
+  #   image: ghcr.io/f00d4tehg0dz/djarr-acestep-xpu:latest
+  #   restart: unless-stopped
+  #   environment:
+  #     ACESTEP_CONFIG_PATH: acestep-v15-turbo
+  #     ACESTEP_LM_MODEL_PATH: acestep-5Hz-lm-0.6B
+  #   devices:
+  #     - /dev/dri:/dev/dri
+  #   volumes:
+  #     - /mnt/tank/apps/djarr/acestep:/app/checkpoints
+  #   shm_size: 2gb
+  #
+  # NVIDIA. Build the image once on a PC with:
   #   docker build -t djarr-acestep https://github.com/ace-step/ACE-Step-1.5.git#v0.1.8
-  # or point the console's AI music engine URL at a GPU machine on your network.
   # acestep:
   #   image: djarr-acestep
   #   restart: unless-stopped

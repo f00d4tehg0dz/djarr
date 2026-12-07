@@ -174,6 +174,26 @@ services:
               count: all
               capabilities: [gpu]
 
+  # Same engine for Intel Arc GPUs (A-series, B570, B580). Use this instead of
+  # the one above: docker compose --profile aimusic-intel up -d
+  acestep-intel:
+    <<: *restart
+    profiles: [aimusic-intel]
+    image: ghcr.io/f00d4tehg0dz/djarr-acestep-xpu:latest
+    environment:
+      ACESTEP_API_KEY: ${AI_MUSIC_API_KEY:-}
+      ACESTEP_CONFIG_PATH: ${ACESTEP_MODEL:-acestep-v15-turbo}
+      ACESTEP_LM_MODEL_PATH: ${ACESTEP_LM_MODEL:-acestep-5Hz-lm-0.6B}
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - acestep:/app/checkpoints
+      - acestep-cache:/root/.cache/huggingface
+    shm_size: 2gb
+    networks:
+      default:
+        aliases: [acestep]
+
   ollama:
     <<: *restart
     image: ollama/ollama:latest
