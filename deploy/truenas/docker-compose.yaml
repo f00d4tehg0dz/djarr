@@ -13,13 +13,18 @@
 
 name: djarr
 
+# Shared secrets: set each one once here and every service below uses it.
+x-secrets:
+  internal-token: &internal-token CHANGE-any-random-string
+  source-password: &source-password CHANGE-source-password
+
 services:
   controller:
     image: ghcr.io/f00d4tehg0dz/djarr-controller:latest
     restart: unless-stopped
     environment:
       ADMIN_PASSWORD: CHANGE-admin-password
-      INTERNAL_TOKEN: CHANGE-any-random-string
+      INTERNAL_TOKEN: *internal-token
       PUBLIC_URL: http://CHANGE-truenas-ip:8480
       PLAYOUT_URL: http://playout:8010
       VOICE_URL: http://voice:8020
@@ -46,9 +51,9 @@ services:
     restart: unless-stopped
     environment:
       CONTROLLER_URL: http://controller:8080
-      INTERNAL_TOKEN: CHANGE-any-random-string
+      INTERNAL_TOKEN: *internal-token
       ICECAST_HOST: icecast
-      ICECAST_SOURCE_PASSWORD: CHANGE-source-password
+      ICECAST_SOURCE_PASSWORD: *source-password
       STATION_NAME: djarr radio
     volumes:
       - /mnt/tank/apps/djarr/data:/data
@@ -60,7 +65,7 @@ services:
     image: libretime/icecast:2.4.4
     restart: unless-stopped
     environment:
-      ICECAST_SOURCE_PASSWORD: CHANGE-source-password
+      ICECAST_SOURCE_PASSWORD: *source-password
       ICECAST_ADMIN_PASSWORD: CHANGE-admin-password
       # Music, talk and AI music streams.
       ICECAST_MAX_SOURCES: "4"

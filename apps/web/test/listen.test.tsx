@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Listen } from "../src/pages/Listen";
 import { backend, browserStubs, FakeEventSource, onAir, station } from "./fake";
 
@@ -20,7 +20,7 @@ describe("listener player", () => {
     const { played } = browserStubs();
     radio();
     render(<Listen />);
-    expect(await screen.findByText("Blue Monday · The Band")).toBeInTheDocument();
+    expect(await screen.findByText("Blue Monday")).toBeInTheDocument();
     expect(screen.getByText("Earlier Song · Someone")).toBeInTheDocument();
     // No channel switch when there is only music.
     expect(screen.queryByRole("navigation", { name: "Channel" })).not.toBeInTheDocument();
@@ -29,15 +29,44 @@ describe("listener player", () => {
     expect(await screen.findByRole("button", { name: /Stop/ })).toBeInTheDocument();
   });
 
+  it("says who picks the music when there's no tagline, and asks to tune in", async () => {
+    browserStubs();
+    radio({ tagline: "", djBio: "night owl, deep cuts, bad puns" });
+    render(<Listen />);
+    expect(await screen.findByText("Music picked by Nova, night owl, deep cuts, bad puns")).toBeInTheDocument();
+    expect(screen.getByText("Tap to tune in")).toBeInTheDocument();
+  });
+
+  it("picks up again for someone who was listening last time", async () => {
+    const { played } = browserStubs();
+    localStorage.setItem("djarr_listening", "1");
+    radio();
+    render(<Listen />);
+    expect(await screen.findByRole("button", { name: /Stop/ })).toBeInTheDocument();
+    expect(played[0]).toMatch(/\/stream\/radio\?t=/);
+    await userEvent.click(screen.getByRole("button", { name: /Stop/ }));
+    expect(localStorage.getItem("djarr_listening")).toBeNull();
+  });
+
+  it("waits for a tap when the browser blocks autoplay", async () => {
+    browserStubs();
+    localStorage.setItem("djarr_listening", "1");
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new DOMException("blocked", "NotAllowedError"));
+    radio();
+    render(<Listen />);
+    expect(await screen.findByRole("button", { name: /Tune in/ })).toBeInTheDocument();
+    expect(screen.getByText("Tap to tune in")).toBeInTheDocument();
+  });
+
   it("follows live events: new songs and the DJ's words", async () => {
     browserStubs();
     radio();
     render(<Listen />);
-    await screen.findByText("Blue Monday · The Band");
+    await screen.findByText("Blue Monday");
     act(() => FakeEventSource.last!.emit("on-air", onAir("", { kind: "voice", script: "That was Blue Monday!", host: "Nova" })));
     expect(await screen.findByText(/That was Blue Monday!/)).toBeInTheDocument();
     act(() => FakeEventSource.last!.emit("on-air", onAir("Next Song", { artist: "Other Band" })));
-    expect(await screen.findByText("Next Song · Other Band")).toBeInTheDocument();
+    expect(await screen.findByText("Next Song")).toBeInTheDocument();
   });
 
   it("speaks the station language", async () => {
@@ -69,7 +98,7 @@ describe("listener player", () => {
     expect(await screen.findByText("This station is private")).toBeInTheDocument();
     await userEvent.type(document.querySelector("input[type=password]")!, "letmein");
     await userEvent.click(screen.getByRole("button", { name: "Enter" }));
-    expect(await screen.findByText("Blue Monday · The Band")).toBeInTheDocument();
+    expect(await screen.findByText("Blue Monday")).toBeInTheDocument();
     expect(localStorage.getItem("djarr_key")).toBe("k123");
   });
 
@@ -94,11 +123,11 @@ describe("listener player", () => {
       },
     );
     render(<Listen />);
-    await screen.findByText("Blue Monday · The Band");
+    await screen.findByText("Blue Monday");
     await userEvent.click(screen.getByRole("button", { name: /Tune in/ }));
     await userEvent.click(screen.getByRole("button", { name: "AI" }));
     expect(await screen.findByText("Golden Hour")).toBeInTheDocument();
-    expect(screen.getByText("December 2026")).toBeInTheDocument();
+    expect(screen.getByText(/December 2026/)).toBeInTheDocument();
     expect(screen.getByText(/hip-hop/)).toBeInTheDocument();
     expect(screen.getByText("Every song on this channel is written and performed by AI.")).toBeInTheDocument();
     // Switching while playing moves to the AI stream.
@@ -120,7 +149,7 @@ describe("listener player", () => {
       },
     );
     render(<Listen />);
-    await screen.findByText("Blue Monday · The Band");
+    await screen.findByText("Blue Monday");
     expect(screen.queryByRole("button", { name: "AI" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Talk" }));
     expect(await screen.findByText("Talk It Out: Mixed Signals")).toBeInTheDocument();

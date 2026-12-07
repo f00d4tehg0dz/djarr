@@ -49,6 +49,22 @@ describe("schedule", () => {
     expect(whoIsOnAir(s, new Date("2026-12-07T13:00:00Z"))).toMatchObject({ personaId: "default", name: "Nova", show: null });
   });
 
+  it("gives listeners each DJ's bio, falling back to their style", () => {
+    const s = Settings.parse({
+      dj: { name: "Nova", style: "warm and witty" },
+      personas: [{ id: "max", name: "Max", style: "laid back", bio: "Spins deep cuts after midnight" }],
+      schedule: [{ days: [1], start: "09:00", end: "12:00", personaId: "max" }],
+    });
+    expect(whoIsOnAir(s, monday10).bio).toBe("Spins deep cuts after midnight");
+    expect(whoIsOnAir(s, new Date("2026-12-07T13:00:00Z")).bio).toBe("warm and witty");
+  });
+
+  it("drops the old filler tagline so players show the DJ instead", () => {
+    expect(Settings.parse({}).station.tagline).toBe("");
+    expect(Settings.parse({ station: { tagline: "Music picked by a DJ who never sleeps" } }).station.tagline).toBe("");
+    expect(Settings.parse({ station: { tagline: "Hits from the coast" } }).station.tagline).toBe("Hits from the coast");
+  });
+
   it("leans towards a persona's genres only when there is enough to rotate", () => {
     const tracks = [{ genre: "Jazz" }, { genre: "acid jazz" }, { genre: "rock" }, { genre: "Jazz Fusion" }];
     expect(preferGenres(tracks, ["jazz"])).toHaveLength(3);
@@ -199,7 +215,7 @@ describe("radio craft in the DJ loop", () => {
 
     // Station API shows who's on air and the schedule.
     const res = await server.inject({ url: "/api/station" });
-    expect(res.json()).toMatchObject({ dj: "Nova", show: null });
+    expect(res.json()).toMatchObject({ dj: "Nova", djBio: "warm, upbeat, concise, a little witty", show: null });
 
     // On air: news is logged with its script and host.
     const id = /djarr_id="([^"]+)"/.exec(pushed[0]!)![1];

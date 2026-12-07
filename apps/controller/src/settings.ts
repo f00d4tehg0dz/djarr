@@ -9,6 +9,8 @@ export const Persona = z.object({
   id: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
   style: z.string().default("warm, upbeat, concise"),
+  /** A line about them for listeners, e.g. "Spins deep cuts and bad puns after midnight". Empty = their style. */
+  bio: z.string().max(160).default(""),
   /** Empty engine or voice means "same as the station voice". */
   voiceEngine: z.union([VoiceEngine, z.literal("")]).default(""),
   voice: z.string().default(""),
@@ -77,7 +79,12 @@ export const Settings = z.object({
   station: z
     .object({
       name: z.string().min(1).default("djarr radio"),
-      tagline: z.string().default("Music picked by a DJ who never sleeps"),
+      /** Optional. When empty, players show "Music picked by <DJ>" with the DJ's bio. */
+      tagline: z
+        .string()
+        .default("")
+        // The old default read like filler; stations that never changed it get the DJ line instead.
+        .transform((t) => (t === "Music picked by a DJ who never sleeps" ? "" : t)),
       /** BCP-47 language the DJ speaks on air, e.g. "en", "es", "pt-br". */
       language: z.string().default("en"),
       timezone: z.string().default("UTC"),
@@ -111,6 +118,8 @@ export const Settings = z.object({
     .object({
       name: z.string().default("Nova"),
       style: z.string().default("warm, upbeat, concise, a little witty"),
+      /** A line about the DJ for listeners. Empty = their style. */
+      bio: z.string().max(160).default(""),
       /** Talk before every Nth track. 1 = every track. */
       talkEvery: z.number().int().min(1).max(20).default(2),
       maxWords: z.number().int().min(10).max(150).default(45),

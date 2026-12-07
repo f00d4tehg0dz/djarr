@@ -113,8 +113,9 @@ export default function StationScreen() {
       <Stack.Screen options={{ title: info?.name ?? saved?.name ?? "" }} />
       {info && (
         <Text style={s.muted}>
-          {info.tagline}
-          {host?.show ?? info.show ? ` · ${host?.show ?? info.show}` : ""} · {host?.name ?? info.dj}
+          {info.tagline ||
+            [t.pickedBy.replace("{dj}", host?.name ?? info.dj), info.djBio].filter(Boolean).join(", ")}
+          {host?.show ?? info.show ? ` · ${host?.show ?? info.show}` : ""}
         </Text>
       )}
       <Button

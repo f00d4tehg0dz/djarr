@@ -6,6 +6,8 @@ export interface OnAir {
   personaId: string;
   name: string;
   style: string;
+  /** What listeners read about this DJ: their bio, or their style when there is none. */
+  bio: string;
   voice: Settings["voice"];
   talkEvery: number;
   genres: string[];
@@ -63,6 +65,7 @@ export function whoIsOnAir(s: Settings, now: Date): OnAir {
       personaId: p.id,
       name: p.name,
       style: p.style,
+      bio: p.bio || p.style,
       voice: {
         engine: p.voiceEngine || s.voice.engine,
         voice: p.voiceEngine || p.voice ? p.voice : s.voice.voice,
@@ -78,6 +81,7 @@ export function whoIsOnAir(s: Settings, now: Date): OnAir {
     personaId: "default",
     name: s.dj.name,
     style: s.dj.style,
+    bio: s.dj.bio || s.dj.style,
     voice: s.voice,
     talkEvery: s.dj.talkEvery,
     genres: [],

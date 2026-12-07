@@ -36,7 +36,8 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
             <Text label="Name" value={p.name} onChange={(name) => updatePersona(i, { name })} />
             <ListField label="Genres they lean towards" value={p.genres} placeholder="jazz, soul" onChange={(genres) => updatePersona(i, { genres })} />
           </div>
-          <Area label="Style" value={p.style} onChange={(style) => updatePersona(i, { style })} />
+          <Area label="Style (how they talk on air)" value={p.style} onChange={(style) => updatePersona(i, { style })} />
+          <Text label="Bio (shown to listeners)" value={p.bio ?? ""} placeholder={p.style} onChange={(bio) => updatePersona(i, { bio })} />
           <div className="grid2">
             <Select
               label="Voice engine"
@@ -62,7 +63,7 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
           style={{ flex: "0 0 auto" }}
           onClick={() => {
             const name = `DJ ${personas.length + 2}`;
-            put("personas", [...personas, { id: slug(name, personas.map((p) => p.id)), name, style: "warm, upbeat, concise", voiceEngine: "", voice: "", talkEvery: 0, genres: [] }]);
+            put("personas", [...personas, { id: slug(name, personas.map((p) => p.id)), name, style: "warm, upbeat, concise", bio: "", voiceEngine: "", voice: "", talkEvery: 0, genres: [] }]);
           }}
         >
           Add a DJ

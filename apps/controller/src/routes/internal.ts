@@ -13,6 +13,7 @@ export function internalRoutes(server: FastifyInstance, app: App): void {
 
   server.post("/internal/on-air", async (req, reply) => {
     if (app.config.INTERNAL_TOKEN && req.headers["x-djarr-token"] !== app.config.INTERNAL_TOKEN) {
+      req.log.warn("Playout reported a track with the wrong INTERNAL_TOKEN. Set the same value on controller and playout.");
       return reply.code(401).send({ error: "unauthorized" });
     }
     const meta = (req.body ?? {}) as Record<string, string>;

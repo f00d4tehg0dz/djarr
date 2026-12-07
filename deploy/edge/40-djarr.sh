@@ -5,6 +5,12 @@
 # when the certificate appears or is renewed.
 set -eu
 
+# Docker's DNS, so upstream addresses follow containers that restart. IPv4
+# only: Icecast doesn't listen on IPv6.
+ns=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)
+case "${ns:-}" in *:*) ns="[$ns]" ;; esac
+echo "resolver ${ns:-127.0.0.11} valid=10s ipv6=off;" > /etc/nginx/conf.d/00-resolver.conf
+
 render() {
   if [ -n "${DJARR_DOMAIN:-}" ] && [ -f "/etc/letsencrypt/live/${DJARR_DOMAIN}/fullchain.pem" ]; then
     envsubst '${DJARR_DOMAIN}' < /etc/nginx/djarr/https.conf.template > /etc/nginx/conf.d/default.conf

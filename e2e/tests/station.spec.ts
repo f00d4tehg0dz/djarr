@@ -59,7 +59,7 @@ test("the music channel plays the library with the DJ between songs", async ({ p
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "E2E FM" })).toBeVisible();
   // A song from the library is on air.
-  await expect(page.locator(".big")).toHaveText(/Midnight Ferry|Paper Moons|Slow Orbit|Blue Room|Northern Line|Summer Rain/, { timeout: 90_000 });
+  await expect(page.locator(".hero .title")).toHaveText(/Midnight Ferry|Paper Moons|Slow Orbit|Blue Room|Northern Line|Summer Rain/, { timeout: 90_000 });
   // The DJ has spoken at least once.
   await expect.poll(async () => {
     const h = await (await request.get("/api/history?limit=30")).json();
@@ -103,7 +103,7 @@ test("the talk and AI channels come on air when switched on", async ({ page, req
   await page.goto("/");
   await page.getByRole("button", { name: "AI" }).click();
   await expect(page.getByText("Every song on this channel is written and performed by AI.")).toBeVisible();
-  await expect(page.locator(".big")).not.toHaveText("…");
+  await expect(page.locator(".hero .title")).not.toHaveText("…");
   await page.getByRole("button", { name: "Lyrics" }).click();
   await expect(page.getByText(/We are golden/)).toBeVisible();
   await page.getByRole("button", { name: "Talk" }).click();

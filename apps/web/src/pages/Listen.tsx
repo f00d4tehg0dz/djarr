@@ -80,6 +80,16 @@ export function Listen() {
     return () => events.close();
   }, [station, key, refresh]);
 
+  // Someone who was listening last time picks up where they left off. Browsers
+  // only allow this once they trust the site; otherwise the big button waits.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !station || locked || (station.requiresPassword && !key)) return;
+    resumed.current = true;
+    if (localStorage.getItem("djarr_listening") === "1") play("radio");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [station, locked, key]);
+
   // Lock-screen and headset controls on phones.
   useEffect(() => {
     if (!("mediaSession" in navigator) || !station) return;
@@ -106,8 +116,10 @@ export function Listen() {
   }
 
   function toggle() {
-    if (playing) stop();
-    else play(channel);
+    if (playing) {
+      stop();
+      localStorage.removeItem("djarr_listening");
+    } else play(channel);
   }
 
   function switchChannel(c: Channel) {
@@ -130,58 +142,123 @@ export function Listen() {
     u.searchParams.set("t", String(Date.now()));
     el.src = u.toString();
     setBuffering(true);
-    void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false)).finally(() => setBuffering(false));
+    void el.play().then(() => {
+      setPlaying(true);
+      localStorage.setItem("djarr_listening", "1");
+    }).catch(() => setPlaying(false)).finally(() => setBuffering(false));
   }
 
   if (!station) return <main className="muted">…</main>;
   if (locked) return <Unlock station={station} onKey={(k) => { setKey(k); setLocked(false); }} label={t.password} enter={t.enter} />;
 
+  const djName = host?.name ?? station.dj;
+  const showName = host?.show ?? station.show;
+  const now = channel === "talk" ? talkOnAir : channel === "ai" ? aiOnAir : onAir;
+  const art = channel === "ai" && aiOnAir?.aiSongId ? `/api/ai/songs/${aiOnAir.aiSongId}/cover.png` : null;
+
   return (
-    <main>
-      <h1>{station.name}</h1>
-      <div className="muted">
-        {station.tagline} · {host?.show ?? station.show ? `${host?.show ?? station.show} · ` : ""}{host?.name ?? station.dj}
-      </div>
-      <button className="primary play" onClick={toggle} disabled={buffering}>
-        {buffering ? t.connecting : playing ? `■ ${t.stop}` : `▶ ${t.tuneIn}`}
-      </button>
-      <audio ref={audio} preload="none" onPause={() => setPlaying(false)} />
+    <div className={`stage${playing ? " is-playing" : ""}`}>
+      <div className="glow" aria-hidden />
+      <main>
+        <header className="top">
+          <img src="/icon.svg" alt="" width={40} height={40} />
+          <div className="top-text">
+            <h1>{station.name}</h1>
+            <div className="muted tagline">
+              {station.tagline || [fill(t.pickedBy, { dj: djName }), station.djBio].filter(Boolean).join(", ")}
+              {showName ? ` · ${showName}` : ""}
+            </div>
+          </div>
+          <span className={`live${playing ? " on" : ""}`}>{t.live}</span>
+        </header>
 
-      {(station.talk.enabled || station.ai.enabled) && (
-        <nav className="tabs" aria-label="Channel">
-          <button className={channel === "radio" ? "active" : ""} onClick={() => switchChannel("radio")}>{t.music}</button>
-          {station.talk.enabled && <button className={channel === "talk" ? "active" : ""} onClick={() => switchChannel("talk")}>{t.talk}</button>}
-          {station.ai.enabled && <button className={channel === "ai" ? "active" : ""} onClick={() => switchChannel("ai")}>{t.ai}</button>}
-        </nav>
-      )}
+        {(station.talk.enabled || station.ai.enabled) && (
+          <nav className="tabs segmented" aria-label="Channel">
+            <button className={channel === "radio" ? "active" : ""} onClick={() => switchChannel("radio")}>{t.music}</button>
+            {station.talk.enabled && <button className={channel === "talk" ? "active" : ""} onClick={() => switchChannel("talk")}>{t.talk}</button>}
+            {station.ai.enabled && <button className={channel === "ai" ? "active" : ""} onClick={() => switchChannel("ai")}>{t.ai}</button>}
+          </nav>
+        )}
 
-      {channel === "talk" ? (
-        <TalkPanel t={t} playing={playing} live={talkOnAir} onLive={setTalkOnAir} />
-      ) : channel === "ai" ? (
-        <AiPanel t={t} playing={playing} live={aiOnAir} onLive={setAiOnAir} />
-      ) : (
-      <>
+        <section className="hero">
+          <div className="deck">
+            <div className="disc" style={art ? { backgroundImage: `url(${art})` } : undefined} aria-hidden />
+            <button
+              className="play-button"
+              onClick={toggle}
+              disabled={buffering}
+              aria-label={buffering ? t.connecting : playing ? t.stop : t.tuneIn}
+            >
+              {buffering ? <span className="spinner" /> : playing ? <StopIcon /> : <PlayIcon />}
+            </button>
+          </div>
+          <div className="hero-text">
+            <div className="label">{t.onAir}{playing && <Bars />}</div>
+            {channel === "ai" ? (
+              <div className="title">{now?.title ?? "…"}</div>
+            ) : channel === "radio" ? (
+              <>
+                <div className="title">{now?.title ?? "…"}</div>
+                {now?.artist && <div className="artist">{now.artist}</div>}
+              </>
+            ) : (
+              <div className="title small">{station.talk.enabled && station.talk.name}</div>
+            )}
+            {!playing && !buffering && <div className="prompt">{t.tapToListen}</div>}
+          </div>
+        </section>
+        <audio ref={audio} preload="none" onPause={() => setPlaying(false)} />
 
-      <section className="card">
-        <div className="label">{playing && <span className="dot" />}{t.onAir}</div>
-        <div className="big">{onAir ? (onAir.artist ? `${onAir.title} · ${onAir.artist}` : onAir.title) : "…"}</div>
-        {lastScript && <div className="script">“{lastScript}” · {t.djSays}</div>}
-      </section>
+        {channel === "talk" ? (
+          <TalkPanel t={t} playing={playing} live={talkOnAir} onLive={setTalkOnAir} />
+        ) : channel === "ai" ? (
+          <AiPanel t={t} playing={playing} live={aiOnAir} onLive={setAiOnAir} />
+        ) : (
+          <>
+            <section className="card host">
+              <div className="avatar" aria-hidden>{initials(djName)}</div>
+              <div>
+                <div className="host-name">{djName}</div>
+                {station.djBio && <div className="muted">{station.djBio}</div>}
+                {lastScript && <div className="bubble">“{lastScript}”</div>}
+              </div>
+            </section>
 
-      {station.requestsEnabled && <RequestBox t={t} />}
+            {station.requestsEnabled && <RequestBox t={t} />}
 
-      <section className="card">
-        <div className="label">{t.recent}</div>
-        <ol className="history">
-          {history.slice(0, 10).map((h, i) => (
-            <li key={`${h.started_at}-${i}`}>{h.artist ? `${h.title} · ${h.artist}` : h.title}</li>
-          ))}
-        </ol>
-      </section>
-      </>
-      )}
-    </main>
+            <section className="card">
+              <div className="label">{t.recent}</div>
+              <ol className="history">
+                {history.slice(0, 10).map((h, i) => (
+                  <li key={`${h.started_at}-${i}`}>{h.artist ? `${h.title} · ${h.artist}` : h.title}</li>
+                ))}
+              </ol>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
   );
+}
+
+function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "");
+}
+
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "DJ";
+}
+
+function PlayIcon() {
+  return <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>;
+}
+
+function StopIcon() {
+  return <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>;
+}
+
+function Bars() {
+  return <span className="bars" aria-hidden><i /><i /><i /><i /></span>;
 }
 
 function Unlock({ station, onKey, label, enter }: { station: Station; onKey: (k: string) => void; label: string; enter: string }) {
@@ -309,14 +386,7 @@ function AiPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; l
   return (
     <>
       <section className="card">
-        <div className="label">{playing && <span className="dot" />}{t.onAir}{live?.show ? ` · ${live.show}` : ""}</div>
-        <div className="row" style={{ alignItems: "center", flexWrap: "nowrap", marginTop: ".3rem" }}>
-          {song?.cover && <img className="cover" src={song.cover} alt="" width={96} height={96} />}
-          <div style={{ flex: "1 1 auto" }}>
-            <div className="big">{live?.title ?? "…"}</div>
-            {playlist && <div className="muted">{playlist}</div>}
-          </div>
-        </div>
+        <div className="label">{[live?.show ?? song?.genre, playlist].filter(Boolean).join(" · ")}</div>
         {song && (song.instrumental ? (
           <div className="script">♪ {t.instrumental}</div>
         ) : (
