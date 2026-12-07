@@ -28,7 +28,8 @@ WORKDIR /app
 
 # PyTorch for XPU first, pinned so nothing after it can swap in a CUDA or
 # mismatched build, then ACE-Step's own list for Intel, then the package itself without its CUDA pins. nano-vllm
-# and torchcodec are CUDA-only; ACE-Step falls back to plain PyTorch and
+# and torchcodec are CUDA-only, and lycoris (LoRA only) goes in without its
+# deps because it otherwise fights the XPU torch pin; ACE-Step falls back to plain PyTorch and
 # soundfile without them.
 ENV VIRTUAL_ENV=/opt/venv PATH=/opt/venv/bin:$PATH
 RUN python3 -m venv /opt/venv \
@@ -36,7 +37,8 @@ RUN python3 -m venv /opt/venv \
  && pip install --no-cache-dir torch torchaudio torchvision --index-url https://download.pytorch.org/whl/xpu \
  && pip freeze | grep -E "^(torch|torchaudio|torchvision)==" > /tmp/torch-pins.txt \
  && pip install --no-cache-dir -c /tmp/torch-pins.txt -r requirements-xpu.txt \
- && pip install --no-cache-dir --only-binary=setuptools -c /tmp/torch-pins.txt diskcache toml typer-slim "pytorch-wavelets>=1.3.0" "pywavelets>=1.9.0" "setuptools<72" tensorboard lycoris-lora \
+ && pip install --no-cache-dir --only-binary=setuptools -c /tmp/torch-pins.txt diskcache toml typer-slim "pytorch-wavelets>=1.3.0" "pywavelets>=1.9.0" "setuptools<72" \
+ && pip install --no-cache-dir --no-deps lycoris-lora \
  && pip install --no-cache-dir --no-deps -e . \
  && python -c "import torch, torchaudio, acestep.api_server; print('torch', torch.__version__, 'xpu built:', hasattr(torch, 'xpu'))"
 
