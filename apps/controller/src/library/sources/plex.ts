@@ -84,4 +84,9 @@ export class PlexSource implements MusicSource {
   partFor(ratingKey: string): string | undefined {
     return this.parts.get(ratingKey);
   }
+
+  coverUrl(id: string): string {
+    const [ratingKey] = id.split("|");
+    return `${trim(this.cfg.url)}/library/metadata/${ratingKey}/thumb?X-Plex-Token=${encodeURIComponent(this.cfg.token)}`;
+  }
 }

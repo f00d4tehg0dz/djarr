@@ -68,7 +68,7 @@ services:
       ICECAST_SOURCE_PASSWORD: *source-password
       ICECAST_ADMIN_PASSWORD: CHANGE-admin-password
       # Music, talk and AI music streams.
-      ICECAST_MAX_SOURCES: "4"
+      ICECAST_MAX_SOURCES: "10"
 
   voice:
     image: ghcr.io/f00d4tehg0dz/djarr-voice:latest

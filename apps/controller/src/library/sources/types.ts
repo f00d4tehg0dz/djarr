@@ -16,6 +16,8 @@ export interface MusicSource {
   list(): AsyncGenerator<RemoteTrack>;
   /** A URL playout can fetch the audio from. Credentials stay in the URL, which never leaves the stack. */
   streamUrl(id: string): string;
+  /** Where the server keeps this track's cover art, if it has an endpoint for it. */
+  coverUrl?(id: string): string;
   /** A cheap request that fails when the server or credentials are wrong. */
   ping(): Promise<void>;
 }

@@ -68,7 +68,29 @@ export function publicRoutes(server: FastifyInstance, app: App): void {
       languages: availableLanguages(),
       talk: s.talk.enabled ? { enabled: true, name: `${s.station.name} Talk`, streamUrl: app.config.talkStreamUrl } : { enabled: false },
       ai: s.aiMusic.enabled ? { enabled: true, name: `${s.station.name} AI`, streamUrl: app.config.aiStreamUrl } : { enabled: false },
+      stations: s.stations
+        .filter((x) => x.enabled)
+        .sort((a, b) => a.slot - b.slot)
+        .map((x) => ({ slot: x.slot, name: x.name, description: x.description, streamUrl: app.config.stationStreamUrl(x.slot) })),
     };
+  });
+
+  // Extra music stations.
+  server.get("/api/stations/now-playing", async () => ({
+    items: [...app.onAir.currentStations.entries()].map(([slot, onAir]) => ({ slot, onAir })),
+  }));
+  server.get("/api/stations/:slot/history", async (req) => {
+    const slot = Number((req.params as { slot: string }).slot);
+    const limit = Math.min(Number((req.query as { limit?: string }).limit ?? 20) || 20, 100);
+    return { items: Number.isInteger(slot) ? app.onAir.history(limit, `station-${slot}`) : [] };
+  });
+
+  /** Album art for a library song (embedded, folder, media server or Cover Art Archive). */
+  server.get("/api/art/:trackId", async (req, reply) => {
+    const id = Number((req.params as { trackId: string }).trackId);
+    const img = Number.isInteger(id) ? await app.art.forTrack(id) : null;
+    if (!img) return reply.code(404).header("cache-control", "public, max-age=3600").send({ error: "no art" });
+    return reply.header("content-type", img.type).header("cache-control", "public, max-age=604800").send(img.data);
   });
 
   // The talk channel.
@@ -135,7 +157,12 @@ export function publicRoutes(server: FastifyInstance, app: App): void {
     const p = app.aiMusic.onAirPlaylist();
     return {
       timezone: s.station.timezone,
-      playlist: p ? { label: p.label, songs: app.aiSongs.songs(p.id, "ready").map((x) => ({ title: x.title, genre: x.genre })) } : null,
+      playlist: p
+        ? {
+            label: p.label,
+            songs: app.aiSongs.songs(p.id, "ready").map((x) => ({ id: x.id, title: x.title, genre: x.genre, cover: `/api/ai/songs/${x.id}/cover.png` })),
+          }
+        : null,
       blocks: app.aiMusic.schedule(12).map((b) => ({ genre: b.genre, start: b.start.toISOString(), end: b.end.toISOString() })),
     };
   });

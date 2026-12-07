@@ -1,7 +1,7 @@
 import type { Db } from "../db.js";
 import type { SettingsStore } from "../settings.js";
 import { scanLibrary, type ScanResult } from "./scan.js";
-import { enabledSources, playablePath, syncSource, type SyncResult } from "./sources/index.js";
+import { coverUrlFor, enabledSources, playablePath, syncSource, type SyncResult } from "./sources/index.js";
 
 export interface RescanResult {
   local: ScanResult;
@@ -50,5 +50,16 @@ export class Library {
 
   playable(path: string): string {
     return playablePath(path, enabledSources(this.settings.get().sources, this.fetchImpl));
+  }
+
+  /** The media server's cover art URL for a track, if it has one. */
+  coverUrl(path: string): string | null {
+    return coverUrlFor(path, enabledSources(this.settings.get().sources, this.fetchImpl));
+  }
+
+  /** Absolute path of a local track (paths are stored relative to the music folder or absolute). */
+  localFile(path: string): string | null {
+    if (/^(navidrome|jellyfin|plex):/.test(path)) return null;
+    return path.startsWith("/") ? path : `${this.musicDir.replace(/\/$/, "")}/${path}`;
   }
 }

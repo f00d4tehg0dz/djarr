@@ -11,16 +11,17 @@
 
 djarr plays your music library as a real radio station. One stream, everyone hears the same thing. Between songs a DJ talks: station idents, time checks, weather, a bit about the next track, shout-outs for requests. Listeners can ask for stuff in plain words ("something mellow from the 90s") and the DJ figures it out.
 
-It also runs two extra channels if you want them:
+It can also run a few extra channels if you want them:
 
 - **Talk**: AI-written and voiced shows on a weekly schedule. The first one is a late-night call-in advice show with made-up callers.
 - **AI music**: songs written by the LLM and rendered on your GPU with ACE-Step, in genre blocks, with a fresh playlist every 30 days.
+- **Stations**: up to six extra music-only streams cut from your library by genre, artist or decade. A jazz station, an 80s station, whatever.
 
 Everything runs locally. Small LLM (qwen3:4b by default), local voices (Kokoro or Piper), Icecast for the stream. No cloud account needed.
 
 <p align="center">
   <img src="docs/assets/screenshots/player.png" width="32%" alt="Music channel">
-  <img src="docs/assets/screenshots/player-talk.png" width="32%" alt="Talk channel">
+  <img src="docs/assets/screenshots/player-stations.png" width="32%" alt="Extra stations">
   <img src="docs/assets/screenshots/player-ai.png" width="32%" alt="AI music channel">
 </p>
 
@@ -45,6 +46,7 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 - Hourly news headlines from RSS (off by default)
 - Jingles, music beds, smart crossfades and loudness matching
 - Music from a folder, Navidrome, Jellyfin or Plex
+- Real album art (from your files, your media server, or the Cover Art Archive)
 - Web player (installable PWA) and iOS/Android app
 - Public, unlisted or password protected stations, with a QR code to share
 - HTTPS via Let's Encrypt or Cloudflare Tunnel

@@ -16,6 +16,18 @@ export interface Station {
   languages: { code: string; name: string }[];
   talk: { enabled: false } | { enabled: true; name: string; streamUrl: string };
   ai: { enabled: false } | { enabled: true; name: string; streamUrl: string };
+  /** Extra music stations built from the library. */
+  stations?: { slot: number; name: string; description: string; streamUrl: string }[];
+}
+
+export interface MusicStation {
+  slot: number;
+  name: string;
+  description: string;
+  genres: string[];
+  artists: string[];
+  decades: number[];
+  enabled: boolean;
 }
 
 export interface AiMusic {
@@ -113,6 +125,9 @@ export interface OnAir {
   startedAt: string;
   host: string | null;
   show: string | null;
+  /** Library song id, for album art. */
+  trackId?: number | null;
+  album?: string | null;
   /** AI music channel: the generated song's id. */
   aiSongId?: number;
 }
@@ -148,6 +163,8 @@ export interface HistoryItem {
   artist: string;
   script: string | null;
   started_at: string;
+  trackId?: number | null;
+  album?: string | null;
 }
 
 export interface Settings {
@@ -168,6 +185,8 @@ export interface Settings {
   imaging: { jingles: boolean; jingleEvery: number; beds: boolean; bedLevelDb: number };
   talk: { enabled: boolean; shows: ShowTemplate[]; schedule: TalkSlot[]; reruns: boolean; produceAheadHours: number; keepEpisodes: number };
   aiMusic: AiMusic;
+  stations: MusicStation[];
+  art: { online: boolean };
   setupComplete: boolean;
   [section: string]: unknown;
 }
@@ -208,9 +227,11 @@ export const api = {
       playlist: string | null;
     }>("/api/ai/now-playing"),
   aiSchedule: () =>
-    call<{ timezone: string; playlist: { label: string; songs: { title: string; genre: string }[] } | null; blocks: { genre: string; start: string; end: string }[] }>(
+    call<{ timezone: string; playlist: { label: string; songs: { id: number; title: string; genre: string; cover: string }[] } | null; blocks: { genre: string; start: string; end: string }[] }>(
       "/api/ai/schedule",
     ),
+  stationsNow: () => call<{ items: { slot: number; onAir: OnAir }[] }>("/api/stations/now-playing"),
+  stationHistory: (slot: number, limit = 15) => call<{ items: HistoryItem[] }>(`/api/stations/${slot}/history?limit=${limit}`),
   login: (password: string) => call<{ ok: boolean; key: string | null }>("/api/auth", { method: "POST", body: JSON.stringify({ password }) }),
 };
 
@@ -224,6 +245,9 @@ export function adminApi(password: string) {
     testBrain: () => a<{ ok: boolean; reply?: string; ms?: number; error?: string }>("/api/admin/brain/test", { method: "POST" }),
     testSource: (name: string, cfg: object) =>
       a<{ ok: boolean; error?: string }>(`/api/admin/sources/${name}/test`, { method: "POST", body: JSON.stringify(cfg) }),
+    stationPreview: (f: { genres: string[]; artists: string[]; decades: number[] }) =>
+      a<{ count: number; sample: { title: string; artist: string }[] }>("/api/admin/stations/preview", { method: "POST", body: JSON.stringify(f) }),
+    libraryGenres: () => a<{ items: { genre: string; count: number }[] }>("/api/admin/library/genres"),
     usage: () => a<{ tokensToday: number; dailyBudget: number }>("/api/admin/usage"),
     share: () => a<{ visibility: string; playerUrl: string; streamUrl: string; playlistUrl: string; appLink: string }>("/api/admin/share"),
     onAirHost: () => a<{ personaId: string; name: string; show: string | null }>("/api/admin/on-air-host"),

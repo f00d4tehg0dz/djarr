@@ -28,6 +28,7 @@ void (async () => {
     app.dj.start();
     app.talk.start();
     app.aiMusic.start();
+    app.stations.start();
   }
 })();
 

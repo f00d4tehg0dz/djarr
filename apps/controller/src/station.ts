@@ -8,12 +8,24 @@ import type { TalkChannel } from "./talk/channel.js";
 import type { AiMusicChannel } from "./aimusic/channel.js";
 import type { AiMusicRepo } from "./aimusic/repo.js";
 
+export interface HistoryRow {
+  kind: string;
+  title: string;
+  artist: string;
+  script: string | null;
+  started_at: string;
+  trackId: number | null;
+  album: string | null;
+}
+
 /** Records what is on air, from playout's track-change reports. */
 export class OnAirLog {
   current: OnAir | null = null;
   currentTalk: OnAir | null = null;
   talk: TalkChannel | null = null;
   currentAi: OnAir | null = null;
+  /** Extra music stations, by slot. */
+  currentStations = new Map<number, OnAir>();
   ai: { channel: AiMusicChannel; repo: AiMusicRepo } | null = null;
 
   constructor(
@@ -28,6 +40,8 @@ export class OnAirLog {
   report(meta: Record<string, string>): OnAir {
     if (meta.djarr_channel === "talk") return this.reportTalk(meta);
     if (meta.djarr_channel === "ai") return this.reportAi(meta);
+    const station = meta.djarr_channel?.match(/^station-(\d+)$/);
+    if (station) return this.reportStation(Number(station[1]), meta);
     const prepared = meta.djarr_id ? this.dj.prepared.get(meta.djarr_id) : undefined;
     let onAir: OnAir;
     const startedAt = new Date().toISOString();
@@ -54,6 +68,7 @@ export class OnAirLog {
         title: track?.title ?? meta.title ?? guess.title,
         artist: track?.artist ?? meta.artist ?? guess.artist,
         trackId: track?.id ?? null,
+        album: track?.album || null,
         script: null,
         requestId: prepared?.requestId ?? null,
         startedAt,
@@ -138,9 +153,38 @@ export class OnAirLog {
     return onAir;
   }
 
-  history(limit = 20, channel: "radio" | "talk" | "ai" = "radio"): { kind: string; title: string; artist: string; script: string | null; started_at: string }[] {
+  /** An extra music station: library songs only. */
+  private reportStation(slot: number, meta: Record<string, string>): OnAir {
+    const byId = meta.djarr_track ? this.tracks.get(Number(meta.djarr_track)) : undefined;
+    const track = byId ?? (meta.filename ? this.tracks.byPath(meta.filename) : undefined);
+    const guess = meta.filename ? guessFromFilename(meta.filename) : { title: "", artist: "" };
+    const onAir: OnAir = {
+      kind: "track",
+      title: track?.title ?? meta.title ?? guess.title,
+      artist: track?.artist ?? meta.artist ?? guess.artist,
+      trackId: track?.id ?? null,
+      script: null,
+      requestId: null,
+      startedAt: new Date().toISOString(),
+      host: null,
+      show: null,
+      album: track?.album || null,
+    };
+    this.db
+      .prepare("INSERT INTO plays (kind, track_id, title, artist, channel) VALUES ('track', ?, ?, ?, ?)")
+      .run(onAir.trackId, onAir.title, onAir.artist, `station-${slot}`);
+    this.currentStations.set(slot, onAir);
+    this.events.publish({ type: "station-on-air", data: { ...onAir, slot } });
+    return onAir;
+  }
+
+  history(limit = 20, channel = "radio"): HistoryRow[] {
     return this.db
-      .prepare("SELECT kind, title, artist, script, started_at FROM plays WHERE channel = ? ORDER BY id DESC LIMIT ?")
-      .all(channel, limit) as { kind: string; title: string; artist: string; script: string | null; started_at: string }[];
+      .prepare(
+        `SELECT p.kind, p.title, p.artist, p.script, p.started_at, p.track_id AS trackId, t.album
+         FROM plays p LEFT JOIN tracks t ON t.id = p.track_id
+         WHERE p.channel = ? ORDER BY p.id DESC LIMIT ?`,
+      )
+      .all(channel, limit) as unknown as HistoryRow[];
   }
 }

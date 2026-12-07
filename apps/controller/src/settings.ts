@@ -63,6 +63,25 @@ export const AiMusicSettings = z.object({
 });
 export type AiMusicSettings = z.infer<typeof AiMusicSettings>;
 
+/**
+ * An extra music station: its own stream, playing songs from the library
+ * that match its filters. Up to six, each on a fixed slot (mount station-N)
+ * so listeners' links keep working when stations are renamed.
+ */
+export const MusicStation = z.object({
+  slot: z.number().int().min(1).max(6),
+  name: z.string().trim().min(1).max(60),
+  description: z.string().max(160).default(""),
+  /** Matches a track when its genre contains any of these (case-insensitive). */
+  genres: z.array(z.string().trim().min(1)).default([]),
+  /** Matches a track when its artist contains any of these. */
+  artists: z.array(z.string().trim().min(1)).default([]),
+  /** Decades by first year, e.g. 1980 for the eighties. */
+  decades: z.array(z.number().int().min(1900).max(2100)).default([]),
+  enabled: z.boolean().default(true),
+});
+export type MusicStation = z.infer<typeof MusicStation>;
+
 /** A weekly slot: a persona hosts a named show. A slot whose end is before its start runs past midnight. */
 export const Slot = z.object({
   /** 0 = Sunday ... 6 = Saturday, in the station timezone. */
@@ -166,6 +185,19 @@ export const Settings = z.object({
     .prefault({}),
   /** The AI music channel: a third stream of songs written by the brain and rendered by a local music model. */
   aiMusic: AiMusicSettings.prefault({}),
+  /** Extra music-only stations built from the library. */
+  stations: z
+    .array(MusicStation)
+    .max(6)
+    .default([])
+    .refine((list) => new Set(list.map((x) => x.slot)).size === list.length, "Two stations share a slot"),
+  /** Album art for songs in the player. */
+  art: z
+    .object({
+      /** Look up covers on MusicBrainz / Cover Art Archive when the file and media server have none. */
+      online: z.boolean().default(true),
+    })
+    .prefault({}),
   /** Where music comes from. The local folder is always scanned when present. */
   sources: z
     .object({

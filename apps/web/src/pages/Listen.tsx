@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, HttpError, type HistoryItem, type OnAir, type Station } from "../api";
 import { strings, type Strings } from "../i18n";
 
-type Channel = "radio" | "talk" | "ai";
+/** "radio" (the main station), "talk", "ai", or "station-N" for an extra music station. */
+type Channel = string;
+
+const slotOf = (c: Channel): number | null => {
+  const m = /^station-(\d+)$/.exec(c);
+  return m ? Number(m[1]) : null;
+};
 
 function readKey(): string {
   const fromUrl = new URLSearchParams(location.search).get("key");
@@ -12,6 +18,19 @@ function readKey(): string {
     return fromUrl;
   }
   return localStorage.getItem("djarr_key") ?? "";
+}
+
+function readVolume(): number {
+  const v = Number(localStorage.getItem("djarr_volume"));
+  return localStorage.getItem("djarr_volume") !== null && v >= 0 && v <= 1 ? v : 0.8;
+}
+
+/** Cover art for whatever's on: the AI song's cover, or the library song's album art. */
+function artFor(item: OnAir | null | undefined): string | null {
+  if (!item) return null;
+  if (item.aiSongId) return `/api/ai/songs/${item.aiSongId}/cover.png`;
+  if (item.trackId) return `/api/art/${item.trackId}`;
+  return null;
 }
 
 export function Listen() {
@@ -24,9 +43,12 @@ export function Listen() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
-  const [channel, setChannel] = useState<Channel>("radio");
+  const [channel, setChannel] = useState<Channel>(() => localStorage.getItem("djarr_channel") ?? "radio");
   const [talkOnAir, setTalkOnAir] = useState<OnAir | null>(null);
   const [aiOnAir, setAiOnAir] = useState<OnAir | null>(null);
+  const [stationOnAir, setStationOnAir] = useState<Record<number, OnAir>>({});
+  const [volume, setVolume] = useState(readVolume);
+  const [muted, setMuted] = useState(() => localStorage.getItem("djarr_muted") === "1");
   const audio = useRef<HTMLAudioElement>(null);
   const t = strings(station?.language ?? navigator.language);
 
@@ -38,16 +60,22 @@ export function Listen() {
       if (now.onAir?.kind === "voice" || now.onAir?.kind === "news") setLastScript(now.onAir.script);
       else if (now.onAir?.kind !== "jingle") setOnAir(now.onAir);
       setHistory(hist.items.filter((i) => i.kind === "track"));
+      if (station?.stations?.length) {
+        const st = await api.stationsNow();
+        setStationOnAir(Object.fromEntries(st.items.map((i) => [i.slot, i.onAir])));
+      }
     } catch (err) {
       if (err instanceof HttpError && err.status === 401) setLocked(true);
     }
-  }, []);
+  }, [station]);
 
   useEffect(() => {
     api.station().then((s) => {
       setStation(s);
       document.title = s.name;
       document.documentElement.lang = s.language;
+      // A remembered channel that no longer exists falls back to the main station.
+      setChannel((c) => (channelExists(s, c) ? c : "radio"));
     });
   }, []);
 
@@ -66,6 +94,10 @@ export function Listen() {
       const item = JSON.parse((e as MessageEvent).data) as OnAir | null;
       if (item) setAiOnAir(item);
     });
+    events.addEventListener("station-on-air", (e) => {
+      const item = JSON.parse((e as MessageEvent).data) as (OnAir & { slot: number }) | null;
+      if (item) setStationOnAir((prev) => ({ ...prev, [item.slot]: item }));
+    });
     events.addEventListener("on-air", (e) => {
       const item = JSON.parse((e as MessageEvent).data) as OnAir | null;
       if (!item) return;
@@ -80,31 +112,60 @@ export function Listen() {
     return () => events.close();
   }, [station, key, refresh]);
 
+  // Volume and mute stick between visits.
+  useEffect(() => {
+    const el = audio.current;
+    if (el) {
+      el.volume = volume;
+      el.muted = muted;
+    }
+    localStorage.setItem("djarr_volume", String(volume));
+    localStorage.setItem("djarr_muted", muted ? "1" : "0");
+  }, [volume, muted, station]);
+
   // Someone who was listening last time picks up where they left off. Browsers
   // only allow this once they trust the site; otherwise the big button waits.
   const resumed = useRef(false);
   useEffect(() => {
     if (resumed.current || !station || locked || (station.requiresPassword && !key)) return;
     resumed.current = true;
-    if (localStorage.getItem("djarr_listening") === "1") play("radio");
+    if (localStorage.getItem("djarr_listening") === "1") play(channelExists(station, channel) ? channel : "radio");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [station, locked, key]);
+
+  // Space bar plays and stops, M mutes (unless you're typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        toggle();
+      } else if (e.key === "m" || e.key === "M") setMuted((m) => !m);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const now = nowFor(channel);
 
   // Lock-screen and headset controls on phones.
   useEffect(() => {
     if (!("mediaSession" in navigator) || !station) return;
-    const item = channel === "talk" ? talkOnAir : channel === "ai" ? aiOnAir : onAir;
-    const album = channel === "talk" && station.talk.enabled ? station.talk.name : channel === "ai" && station.ai.enabled ? station.ai.name : station.name;
+    const art = artFor(now);
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: item?.title || station.name,
-      artist: item?.artist || (channel === "radio" ? host?.name : null) || station.dj,
-      album,
-      artwork:
-        channel === "ai" && aiOnAir?.aiSongId
-          ? [{ src: `/api/ai/songs/${aiOnAir.aiSongId}/cover.png`, sizes: "512x512", type: "image/png" }]
-          : [{ src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
+      title: now?.title || station.name,
+      artist: now?.artist || (channel === "radio" ? host?.name : null) || station.dj,
+      album: now?.album || channelName(station, channel),
+      artwork: art ? [{ src: art, sizes: "512x512" }] : [{ src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
     });
-  }, [onAir, talkOnAir, aiOnAir, channel, station, host]);
+  }, [now, channel, station, host]);
+
+  function nowFor(c: Channel): OnAir | null {
+    const slot = slotOf(c);
+    if (slot) return stationOnAir[slot] ?? null;
+    return c === "talk" ? talkOnAir : c === "ai" ? aiOnAir : onAir;
+  }
 
   function stop() {
     const el = audio.current;
@@ -122,25 +183,28 @@ export function Listen() {
     } else play(channel);
   }
 
+  /** Tapping a station tunes in to it straight away. */
   function switchChannel(c: Channel) {
-    if (c === channel) return;
-    setChannel(c);
-    if (playing) {
-      stop();
-      play(c);
+    if (c === channel) {
+      if (!playing) play(c);
+      return;
     }
+    setChannel(c);
+    localStorage.setItem("djarr_channel", c);
+    if (playing) stop();
+    play(c);
   }
 
   function play(c: Channel) {
     const el = audio.current;
     if (!el || !station) return;
-    const streamUrl =
-      c === "talk" && station.talk.enabled ? station.talk.streamUrl : c === "ai" && station.ai.enabled ? station.ai.streamUrl : station.streamUrl;
     // Always join the live broadcast, never resume a stale buffer.
-    const u = new URL(streamUrl, location.href);
+    const u = new URL(streamFor(station, c), location.href);
     if (key) u.searchParams.set("key", key);
     u.searchParams.set("t", String(Date.now()));
     el.src = u.toString();
+    el.volume = volume;
+    el.muted = muted;
     setBuffering(true);
     void el.play().then(() => {
       setPlaying(true);
@@ -153,12 +217,15 @@ export function Listen() {
 
   const djName = host?.name ?? station.dj;
   const showName = host?.show ?? station.show;
-  const now = channel === "talk" ? talkOnAir : channel === "ai" ? aiOnAir : onAir;
-  const art = channel === "ai" && aiOnAir?.aiSongId ? `/api/ai/songs/${aiOnAir.aiSongId}/cover.png` : null;
+  const slot = slotOf(channel);
+  const extra = slot ? station.stations?.find((x) => x.slot === slot) : undefined;
+  const art = artFor(now);
+  const dial = dialFor(station, t, djName);
 
   return (
     <div className={`stage${playing ? " is-playing" : ""}`}>
       <div className="glow" aria-hidden />
+      {art && <Backdrop src={art} />}
       <main>
         <header className="top">
           <img src="/icon.svg" alt="" width={40} height={40} />
@@ -172,17 +239,30 @@ export function Listen() {
           <span className={`live${playing ? " on" : ""}`}>{t.live}</span>
         </header>
 
-        {(station.talk.enabled || station.ai.enabled) && (
-          <nav className="tabs segmented" aria-label="Channel">
-            <button className={channel === "radio" ? "active" : ""} onClick={() => switchChannel("radio")}>{t.music}</button>
-            {station.talk.enabled && <button className={channel === "talk" ? "active" : ""} onClick={() => switchChannel("talk")}>{t.talk}</button>}
-            {station.ai.enabled && <button className={channel === "ai" ? "active" : ""} onClick={() => switchChannel("ai")}>{t.ai}</button>}
+        {dial.length > 1 && (
+          <nav className="dial" aria-label={t.stations}>
+            {dial.map((d) => {
+              const item = nowFor(d.id);
+              const thumb = artFor(item);
+              const active = d.id === channel;
+              return (
+                <button key={d.id} className={`dial-item${active ? " active" : ""}`} onClick={() => switchChannel(d.id)} aria-pressed={active}>
+                  <Cover src={thumb} name={d.name} className="dial-art" />
+                  <span className="dial-text">
+                    <span className="dial-name">{d.name}{active && playing && <Bars />}</span>
+                    <span className="dial-sub">{item?.title ? (item.artist ? `${item.title} · ${item.artist}` : item.title) : d.sub}</span>
+                  </span>
+                </button>
+              );
+            })}
           </nav>
         )}
 
         <section className="hero">
           <div className="deck">
-            <div className="disc" style={art ? { backgroundImage: `url(${art})` } : undefined} aria-hidden />
+            <div className={`disc${art ? " has-art" : ""}`} aria-hidden>
+              {art && <img key={art} src={art} alt="" onError={(e) => (e.currentTarget.style.display = "none")} />}
+            </div>
             <button
               className="play-button"
               onClick={toggle}
@@ -193,18 +273,18 @@ export function Listen() {
             </button>
           </div>
           <div className="hero-text">
-            <div className="label">{t.onAir}{playing && <Bars />}</div>
-            {channel === "ai" ? (
-              <div className="title">{now?.title ?? "…"}</div>
-            ) : channel === "radio" ? (
-              <>
-                <div className="title">{now?.title ?? "…"}</div>
-                {now?.artist && <div className="artist">{now.artist}</div>}
-              </>
-            ) : (
+            <div className="label">{extra ? extra.name : t.onAir}{playing && <Bars />}</div>
+            {channel === "talk" ? (
               <div className="title small">{station.talk.enabled && station.talk.name}</div>
+            ) : (
+              <>
+                <div className="title">{now?.title ?? (slot ? t.nothingYet : "…")}</div>
+                {now?.artist && <div className="artist">{now.artist}</div>}
+                {now?.album && <div className="album muted">{now.album}</div>}
+              </>
             )}
             {!playing && !buffering && <div className="prompt">{t.tapToListen}</div>}
+            <Volume t={t} volume={volume} muted={muted} onVolume={(v) => { setVolume(v); if (v > 0) setMuted(false); }} onMute={() => setMuted(!muted)} />
           </div>
         </section>
         <audio ref={audio} preload="none" onPause={() => setPlaying(false)} />
@@ -213,6 +293,8 @@ export function Listen() {
           <TalkPanel t={t} playing={playing} live={talkOnAir} onLive={setTalkOnAir} />
         ) : channel === "ai" ? (
           <AiPanel t={t} playing={playing} live={aiOnAir} onLive={setAiOnAir} />
+        ) : slot ? (
+          <StationPanel t={t} slot={slot} description={extra?.description ?? ""} live={now} />
         ) : (
           <>
             <section className="card host">
@@ -228,16 +310,124 @@ export function Listen() {
 
             <section className="card">
               <div className="label">{t.recent}</div>
-              <ol className="history">
-                {history.slice(0, 10).map((h, i) => (
-                  <li key={`${h.started_at}-${i}`}>{h.artist ? `${h.title} · ${h.artist}` : h.title}</li>
-                ))}
-              </ol>
+              <History items={history} />
             </section>
           </>
         )}
       </main>
     </div>
+  );
+}
+
+function channelExists(s: Station, c: Channel): boolean {
+  const slot = slotOf(c);
+  if (slot) return !!s.stations?.some((x) => x.slot === slot);
+  if (c === "talk") return s.talk.enabled;
+  if (c === "ai") return s.ai.enabled;
+  return c === "radio";
+}
+
+function streamFor(s: Station, c: Channel): string {
+  const slot = slotOf(c);
+  if (slot) return s.stations?.find((x) => x.slot === slot)?.streamUrl ?? s.streamUrl;
+  if (c === "talk" && s.talk.enabled) return s.talk.streamUrl;
+  if (c === "ai" && s.ai.enabled) return s.ai.streamUrl;
+  return s.streamUrl;
+}
+
+function channelName(s: Station, c: Channel): string {
+  const slot = slotOf(c);
+  if (slot) return s.stations?.find((x) => x.slot === slot)?.name ?? s.name;
+  if (c === "talk" && s.talk.enabled) return s.talk.name;
+  if (c === "ai" && s.ai.enabled) return s.ai.name;
+  return s.name;
+}
+
+/** Everything a listener can tune to, main station first. */
+function dialFor(s: Station, t: Strings, dj: string): { id: Channel; name: string; sub: string }[] {
+  const out = [{ id: "radio", name: s.name, sub: fill(t.mainStation, { dj }) }];
+  for (const x of s.stations ?? []) out.push({ id: `station-${x.slot}`, name: x.name, sub: x.description || t.music });
+  if (s.talk.enabled) out.push({ id: "talk", name: s.talk.name, sub: t.talk });
+  if (s.ai.enabled) out.push({ id: "ai", name: s.ai.name, sub: t.ai });
+  return out;
+}
+
+/** Album art, or a colourful tile with initials when there isn't any. */
+function Cover({ src, name, className }: { src: string | null; name: string; className: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const hue = [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+  if (!src || failed === src) {
+    return (
+      <span className={`${className} cover-fallback`} style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 55%), hsl(${(hue + 60) % 360} 70% 40%))` }} aria-hidden>
+        {initials(name)}
+      </span>
+    );
+  }
+  return <img className={className} src={src} alt="" loading="lazy" onError={() => setFailed(src)} />;
+}
+
+/** A soft, blurred copy of the cover behind everything. */
+function Backdrop({ src }: { src: string }) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => setOk(false), [src]);
+  return <img className={`backdrop${ok ? " on" : ""}`} src={src} alt="" aria-hidden onLoad={() => setOk(true)} onError={() => setOk(false)} />;
+}
+
+function Volume({ t, volume, muted, onVolume, onMute }: { t: Strings; volume: number; muted: boolean; onVolume: (v: number) => void; onMute: () => void }) {
+  const level = muted ? 0 : volume;
+  return (
+    <div className="volume">
+      <button className="icon" onClick={onMute} aria-label={muted ? t.unmute : t.mute} title={muted ? t.unmute : t.mute}>
+        <SpeakerIcon level={level} />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={level}
+        aria-label={t.volume}
+        onChange={(e) => onVolume(Number(e.target.value))}
+        style={{ "--fill": `${Math.round(level * 100)}%` } as React.CSSProperties}
+      />
+    </div>
+  );
+}
+
+function History({ items }: { items: HistoryItem[] }) {
+  return (
+    <ol className="history with-art">
+      {items.slice(0, 10).map((h, i) => (
+        <li key={`${h.started_at}-${i}`}>
+          <Cover src={h.trackId ? `/api/art/${h.trackId}` : null} name={h.artist || h.title} className="thumb" />
+          <span className="history-text">
+            <span className="history-title">{h.title}</span>
+            {h.artist && <span className="muted">{h.artist}</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function StationPanel({ t, slot, description, live }: { t: Strings; slot: number; description: string; live: OnAir | null }) {
+  const [items, setItems] = useState<HistoryItem[]>([]);
+  const started = live?.startedAt;
+  useEffect(() => {
+    void api.stationHistory(slot).then((r) => setItems(r.items)).catch(() => undefined);
+  }, [slot, started]);
+  return (
+    <>
+      {description && (
+        <section className="card">
+          <div className="muted">{description}</div>
+        </section>
+      )}
+      <section className="card">
+        <div className="label">{t.recent}</div>
+        <History items={items} />
+      </section>
+    </>
   );
 }
 
@@ -255,6 +445,22 @@ function PlayIcon() {
 
 function StopIcon() {
   return <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>;
+}
+
+function SpeakerIcon({ level }: { level: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor" stroke="none" />
+      {level === 0 ? (
+        <path d="m16 9 5 6m0-6-5 6" />
+      ) : (
+        <>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          {level > 0.5 && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
+        </>
+      )}
+    </svg>
+  );
 }
 
 function Bars() {
@@ -372,6 +578,7 @@ function AiPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; l
   const [song, setSong] = useState<{ title: string; genre: string; lyrics: string; instrumental: boolean; cover?: string } | null>(null);
   const [playlist, setPlaylist] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<{ genre: string; start: string }[]>([]);
+  const [album, setAlbum] = useState<{ label: string; songs: { id: number; title: string; genre: string; cover: string }[] } | null>(null);
   const [showLyrics, setShowLyrics] = useState(false);
   const title = live?.title;
   useEffect(() => {
@@ -380,7 +587,10 @@ function AiPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; l
       setSong(r.song);
       setPlaylist(r.playlist);
     }).catch(() => undefined);
-    void api.aiSchedule().then((r) => setBlocks(r.blocks.slice(1, 6))).catch(() => undefined);
+    void api.aiSchedule().then((r) => {
+      setBlocks(r.blocks.slice(1, 6));
+      setAlbum(r.playlist);
+    }).catch(() => undefined);
   }, [title, onLive]);
   const fmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
   return (
@@ -405,6 +615,23 @@ function AiPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; l
               <li key={i}>{fmt.format(new Date(b.start))} · {b.genre}</li>
             ))}
           </ol>
+        </section>
+      )}
+      {album && album.songs.length > 0 && (
+        <section className="card">
+          <div className="album-head">
+            <div className="label">{t.album}</div>
+            <div className="muted">{album.label} · {fill(t.songs, { n: String(album.songs.length) })}</div>
+          </div>
+          <ul className="album-grid">
+            {album.songs.map((song) => (
+              <li key={song.id} className={live?.aiSongId === song.id ? "now" : ""}>
+                <img src={song.cover} alt="" loading="lazy" />
+                <span className="album-title">{song.title}</span>
+                <span className="muted">{song.genre}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </>

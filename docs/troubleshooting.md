@@ -30,6 +30,18 @@ The data folder isn't writable by the app user. Current images fix ownership on 
 
 That's the template fallback, meaning the brain didn't answer in time. Common causes: the model is too big for the machine, or another app is hogging the GPU. Try `qwen3:1.7b`, or run Ollama on a beefier machine and point `BRAIN_BASE_URL` at it.
 
+## Talk episode fails with "Couldn't reach the brain"
+
+The controller can't talk to your LLM. Check the URL under **Admin → Brain** and hit **Test**. `BRAIN_BASE_URL` in the compose file only seeds the very first start, so if you changed it later, change it in the console too. From the NAS you can check it the same way the controller does:
+
+```
+docker exec <controller-container> node -e "fetch('http://<ollama-host>:<port>/api/tags').then(r=>r.text()).then(console.log).catch(e=>console.log(e.cause))"
+```
+
+## Stream gives 502 but the page loads
+
+Usually Icecast refusing the request. If you're on an old build, it's big cookies from other apps on the same host (Icecast drops requests with more than about 4 KB of headers); pull the latest edge image. Otherwise check the Icecast logs.
+
 ## Talk episodes stay at "writing" for ages
 
 Normal on CPU. A full episode can take 15 to 40 minutes. If it fails, the error is shown on the episode in **Admin → Talk channel**. Make sure the brain test passes first.
