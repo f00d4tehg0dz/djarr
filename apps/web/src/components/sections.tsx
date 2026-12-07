@@ -33,7 +33,7 @@ export function StationSection({ s, set, languages }: SectionProps) {
     <>
       <div className="grid2">
         <Text label="Station name" value={s.station.name} onChange={(name) => set("station", { name })} />
-        <Text label="Tagline" value={s.station.tagline} onChange={(tagline) => set("station", { tagline })} />
+        <Text label="Tagline (optional)" value={s.station.tagline} placeholder={`Music picked by ${s.dj.name}`} hint="Leave empty and the player says who's picking the music." onChange={(tagline) => set("station", { tagline })} />
         <Select
           label="On-air language"
           value={s.station.language}
@@ -67,7 +67,8 @@ export function DjSection({ s, set }: SectionProps) {
         <Text label="DJ name" value={s.dj.name} onChange={(name) => set("dj", { name })} />
         <Num label="Talk before every Nth song" min={1} max={20} value={s.dj.talkEvery} onChange={(talkEvery) => set("dj", { talkEvery })} />
       </div>
-      <Area label="Style" value={s.dj.style} onChange={(style) => set("dj", { style })} />
+      <Area label="Style (how the DJ talks on air)" value={s.dj.style} onChange={(style) => set("dj", { style })} />
+      <Text label="Bio (shown to listeners)" value={s.dj.bio} placeholder={s.dj.style} hint="One line about them. Empty uses their style." onChange={(bio) => set("dj", { bio })} />
       <div className="grid2">
         <Num label="Most words per break" min={10} max={150} value={s.dj.maxWords} onChange={(maxWords) => set("dj", { maxWords })} />
         <div />

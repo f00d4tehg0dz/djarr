@@ -42,14 +42,17 @@ def report(m) =
   payload = json()
   list.iter(fun (kv) -> payload.add(fst(kv), snd(kv)), m)
   try
-    ignore(
-      http.post(
-        timeout=5.0,
-        headers=[("Content-Type", "application/json"), ("X-Djarr-Token", internal_token)],
-        data=payload.stringify(),
-        "#{controller_url}/internal/on-air"
-      )
+    r = http.post(
+      timeout=5.0,
+      headers=[("Content-Type", "application/json"), ("X-Djarr-Token", internal_token)],
+      data=payload.stringify(),
+      "#{controller_url}/internal/on-air"
     )
+    if r.status_code == 401 then
+      log.important("controller rejected the on-air report: INTERNAL_TOKEN differs between playout and controller")
+    elsif r.status_code != 200 then
+      log.important("controller answered #{r.status_code} to the on-air report")
+    end
   catch err do
     log.important("could not reach controller: #{err}")
   end

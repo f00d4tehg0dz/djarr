@@ -3,6 +3,8 @@ export interface Station {
   tagline: string;
   language: string;
   dj: string;
+  /** A line about the DJ on air (their bio, or their style). */
+  djBio?: string;
   show: string | null;
   streamUrl: string;
   shareUrl: string;
@@ -119,6 +121,7 @@ export interface Persona {
   id: string;
   name: string;
   style: string;
+  bio: string;
   voiceEngine: string;
   voice: string;
   talkEvery: number;
@@ -151,7 +154,7 @@ export interface Settings {
   station: { name: string; tagline: string; language: string; timezone: string; location: { label: string; latitude: number; longitude: number } | null };
   brain: { provider: string; model: string; baseUrl: string; apiKey: string; temperature: number; dailyTokenBudget: number };
   voice: { engine: string; voice: string; speed: number };
-  dj: { name: string; style: string; talkEvery: number; maxWords: number; aiPicks: boolean };
+  dj: { name: string; style: string; bio: string; talkEvery: number; maxWords: number; aiPicks: boolean };
   sources: {
     navidrome: { enabled: boolean; url: string; user: string; password: string };
     jellyfin: { enabled: boolean; url: string; apiKey: string };

@@ -9,7 +9,13 @@ const { app, server } = await buildApp(config, {
   seed: seedFromEnv(process.env),
 });
 
-await server.listen({ port: config.PORT, host: config.HOST });
+try {
+  await server.listen({ port: config.PORT, host: config.HOST });
+} catch (err) {
+  // No IPv6 in this container: fall back to IPv4 only.
+  if (config.HOST !== "::" || !/EAFNOSUPPORT|EADDRNOTAVAIL/.test(String((err as NodeJS.ErrnoException).code))) throw err;
+  await server.listen({ port: config.PORT, host: "0.0.0.0" });
+}
 
 // Index the library in the background; the DJ starts as soon as there is music.
 void (async () => {

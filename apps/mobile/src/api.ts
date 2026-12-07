@@ -5,6 +5,8 @@ export interface StationInfo {
   tagline: string;
   language: string;
   dj: string;
+  /** A line about the DJ on air (newer stations). */
+  djBio?: string;
   show: string | null;
   streamUrl: string;
   shareUrl: string;

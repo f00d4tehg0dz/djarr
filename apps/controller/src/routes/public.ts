@@ -56,6 +56,7 @@ export function publicRoutes(server: FastifyInstance, app: App): void {
       tagline: s.station.tagline,
       language: s.station.language,
       dj: host.name,
+      djBio: host.bio,
       show: host.show,
       streamUrl: app.config.streamUrl,
       shareUrl: app.config.PUBLIC_URL,

@@ -64,7 +64,7 @@ export function templateScript(b: Brief, pack: LanguagePack): string {
 
 export function systemPrompt(b: Brief, pack: LanguagePack): string {
   return [
-    `You are ${b.djName}, the on-air DJ of the radio station "${b.station}" (${b.tagline}).`,
+    `You are ${b.djName}, the on-air DJ of the radio station "${b.station}"${b.tagline ? ` (${b.tagline})` : ""}.`,
     `Your style: ${b.style}.`,
     `Speak only in ${pack.name}. Everything you write will be read aloud by a text-to-speech voice.`,
     `Write only the spoken words: no emojis, no markdown, no stage directions, no sound effects, no quotation marks around the whole thing.`,

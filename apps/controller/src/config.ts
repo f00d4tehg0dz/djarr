@@ -7,7 +7,9 @@ import { z } from "zod";
  */
 const Env = z.object({
   PORT: z.coerce.number().int().default(8080),
-  HOST: z.string().default("0.0.0.0"),
+  // "::" listens on IPv6 and IPv4. Docker networks with IPv6 (TrueNAS) resolve
+  // service names to IPv6 first.
+  HOST: z.string().default("::"),
   DATA_DIR: z.string().default("/data"),
   MUSIC_DIR: z.string().default("/music"),
   /** Shared with playout: rendered DJ voice clips are written here. */
