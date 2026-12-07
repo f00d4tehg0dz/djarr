@@ -69,6 +69,7 @@ These only matter the first time. After that change them in the console.
 | `TALK_ENABLED` | `true` | Whether playout serves the talk stream |
 | `AI_ENABLED` | `true` | Whether playout serves the AI music stream |
 | `DJARR_VERSION` | `latest` | Image tag to run |
+| `PUID`, `PGID` | `1000` | User the controller and voice run as, and who owns `data` and `models` |
 
 ### AI music engine
 

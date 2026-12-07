@@ -22,6 +22,8 @@ services:
       dockerfile: apps/controller/Dockerfile
     image: ghcr.io/f00d4tehg0dz/djarr-controller:${DJARR_VERSION:-latest}
     environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
@@ -91,6 +93,9 @@ services:
     <<: *restart
     build: services/voice
     image: ghcr.io/f00d4tehg0dz/djarr-voice:${DJARR_VERSION:-latest}
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
     volumes:
       - models:/models
       - ${STATION_AUDIO_PATH:-./station-audio}:/station-audio:ro
