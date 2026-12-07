@@ -31,6 +31,10 @@ services:
       # The TrueNAS Ollama app, or any other Ollama on your network.
       BRAIN_BASE_URL: http://CHANGE-truenas-ip:30068
       VOICE_ENGINE: kokoro
+      # Who owns the files djarr writes. 568 is TrueNAS's "apps" user. The
+      # container fixes the folder's ownership on start, so leave out user:.
+      PUID: "568"
+      PGID: "568"
     volumes:
       - /mnt/tank/apps/djarr/data:/data
       - /mnt/tank/music:/music:ro
@@ -64,6 +68,9 @@ services:
   voice:
     image: ghcr.io/f00d4tehg0dz/djarr-voice:latest
     restart: unless-stopped
+    environment:
+      PUID: "568"
+      PGID: "568"
     volumes:
       - /mnt/tank/apps/djarr/models:/models
       - /mnt/tank/apps/djarr/station-audio:/station-audio:ro

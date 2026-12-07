@@ -10,6 +10,10 @@ docker compose logs -f controller playout
 
 The container images on GitHub's registry are private. See [truenas.md](truenas.md#unauthorized-when-pulling-images) for how to make them public or log in. Building locally with `docker compose up -d --build` skips the registry entirely.
 
+## Controller keeps restarting with "unable to open database file"
+
+The data folder isn't writable by the app user. Current images fix ownership on start (set `PUID`/`PGID` to the user you want, default 1000), so pull the latest and make sure there's no `user:` line in your compose. See [truenas.md](truenas.md#permissions).
+
 ## Nothing plays
 
 - Check the controller found music: **Admin → Music** shows the track count. Zero means `MUSIC_PATH` is wrong or the folder isn't readable by the container.

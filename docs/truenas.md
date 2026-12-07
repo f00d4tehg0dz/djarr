@@ -8,6 +8,16 @@ There's a ready-made compose file at [`deploy/truenas/docker-compose.yaml`](../d
 
 It uses the published images (amd64 and arm64), so nothing gets built on the NAS.
 
+## Permissions
+
+The controller and voice containers start as root just long enough to give their folders (`data` and `models`) to the user in `PUID`/`PGID`, then drop to that user. The YAML uses 568, TrueNAS's built-in `apps` user, so the datasets stay manageable from the TrueNAS UI. Don't add a `user:` line, it stops the containers from fixing ownership.
+
+If the controller log says `unable to open database file`, you're running an older image or a `user:` line. Pull the latest images, or fix it by hand:
+
+```sh
+chown -R 568:568 /mnt/tank/apps/djarr/data /mnt/tank/apps/djarr/models
+```
+
 ## "unauthorized" when pulling images
 
 If the install fails with something like `Head "https://ghcr.io/v2/.../djarr-edge/manifests/latest": unauthorized`, the images on GitHub's registry are private. GitHub makes new container packages private by default. Two ways to fix it:
