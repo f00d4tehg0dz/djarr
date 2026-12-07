@@ -1,0 +1,104 @@
+# Channels
+
+djarr can run up to three streams at once. They all come out of the same Icecast and show up as tabs in the web player and the app.
+
+| Channel | Stream | What plays |
+| --- | --- | --- |
+| Music | `/stream/radio` | Your library with the DJ between songs. Always on. |
+| Talk | `/stream/talk` | AI-made talk shows on a weekly schedule |
+| AI music | `/stream/ai` | Songs written and rendered by AI, in genre blocks |
+
+## Music
+
+This is the main station. The controller picks the next song (with the brain, or weighted random rotation if you turn AI picks off), writes a link for the DJ, has the voice sidecar record it, and queues both. It always works one song ahead, so a slow brain never causes dead air.
+
+What the DJ talks about:
+
+- Station idents and time checks
+- Weather, if you set a location (from Open-Meteo, no key needed)
+- The song that's coming up
+- Shout-outs for requests
+- Show openings when a new DJ comes on
+
+How often they talk is **DJ → Talk before every Nth song**.
+
+### Requests
+
+Listeners type what they want in plain words. The brain turns it into a search, the best match goes into the next slot, and the DJ gives them a shout-out. Default limit is 3 requests per listener per hour.
+
+```sh
+curl -X POST http://localhost/api/requests \
+  -H 'content-type: application/json' \
+  -d '{"text": "something by Massive Attack", "name": "Sam"}'
+```
+
+### Shows and DJs
+
+Under **Shows** you can add more DJs, each with their own name, style, voice and favourite genres, and give them slots on a weekly schedule. Say "The Late Lounge, Fri 22:00 to 02:00, hosted by Max". When the show starts a jingle plays, Max opens the show by name, and the music leans towards Max's genres. Outside of shows, the default DJ is on.
+
+### News
+
+Off by default. Turn it on and the DJ reads a few headlines every hour (or whatever you set), naming the source. Every language has a default feed (BBC for English, tagesschau for German, NHK for Japanese, and so on), or add your own RSS/Atom URLs. Only headlines are used. With a brain they get rewritten for the ear and translated if needed, without adding facts. **Preview headlines** shows you what would air.
+
+Check that the feeds you use are OK with this.
+
+### Jingles, beds and crossfades
+
+Drop audio into your station-audio folder:
+
+- `jingles/` for idents and sweepers. One plays at every show change, and optionally every few songs when the DJ isn't talking.
+- `beds/` for WAV music beds. One gets mixed quietly under the DJ and the news.
+
+Playout analyses every song as it's queued, finds where the music actually starts and ends so crossfades skip the silence, and matches loudness across the library (-14 LUFS by default).
+
+## Talk
+
+![Talk channel settings](assets/screenshots/admin-talk.png)
+
+Turn it on under **Talk channel**. Each show is a template: title, premise, length, format (call-in or conversation), a host, an optional second voice, and topics.
+
+The default show is **Talk It Out**, a 90 minute late-night call-in show. A host and a resident counsellor take calls about everyday stuff: dating, friends, family, flatmates, work.
+
+**Everything on it is made up, and the show says so.** Callers are invented fresh for every episode, the counsellor is a fictional character, and the show says at the start and end that it's entertainment, not advice. The prompts keep calls to everyday problems, away from crises, and the counsellor never diagnoses or talks about medication.
+
+How an episode gets made (12 hours ahead of its slot by default):
+
+1. The brain plans it: a title and a list of callers.
+2. It writes the opening, each call, and the close as lines for each character.
+3. The voice sidecar records every line, with different voices per character where the language has them.
+4. Lines are stitched into one file per segment, and songs from your library fill the gaps.
+
+At airtime it plays on the talk stream. Between shows the channel replays recent episodes, or plays music if you turn reruns off. In the console you can read any script, put an episode on air right now, or make a new one on demand.
+
+On a CPU only box a 90 minute episode (about 40 minutes of speech) takes roughly 15 to 40 minutes to write and record, which is why it happens hours early.
+
+## AI music
+
+![AI music settings](assets/screenshots/admin-ai.png)
+
+A stream of nothing but generated songs. Turn it on under **AI music**. Listeners get an **AI** tab with the lyrics and cover art.
+
+How a playlist gets made:
+
+1. **Genres.** You pick the genre blocks in order. Default is pop, hip-hop, rock, electronic and R&B. Each block plays for an hour by default, on the station clock, and the station voice announces each one.
+2. **Briefs.** The brain writes 12 songs per genre: a title, a description of the sound, tempo, key, and lyrics in the station language. About 20% are instrumentals. The prompts ask for original songs only, no real artists, no existing lyrics.
+3. **Rendering.** [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) renders them one at a time, only inside the nightly window (01:00 to 06:00 by default) so your GPU is free during the day. **Render now** ignores the window. A song that fails gets three tries.
+4. **Rotation.** The first playlist goes live as soon as its first song is ready. After that the next playlist starts 7 days before the 30 day rotation and swaps in on day 30. Old playlists are archived (keeps 3) or deleted, your call.
+
+The channel never falls back to your library. It stays quiet until a song is ready.
+
+### Running the music model
+
+```sh
+docker compose --profile aimusic up -d --build
+```
+
+This builds ACE-Step from source at a pinned release and downloads its models (several GB) on first start. You need an NVIDIA GPU and the NVIDIA Container Toolkit.
+
+| GPU memory | Settings |
+| --- | --- |
+| 6 GB or less | `ACESTEP_LM_MODEL=` (empty), and untick "Let the engine plan each song" |
+| 6 to 12 GB | Defaults |
+| 12 GB or more | `ACESTEP_LM_MODEL=acestep-5Hz-lm-1.7B` for better songs |
+
+On something like a 3090 a full month (60 songs) renders in one night with lots of room. The engine can also live on a different machine: set its URL in the console (or `AI_MUSIC_URL`).

@@ -1,0 +1,11 @@
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MODELS_DIR=/models PIP_NO_CACHE_DIR=1
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY djarr_voice ./djarr_voice
+RUN useradd --uid 1000 --create-home djarr && mkdir -p /models && chown djarr /models
+USER djarr
+VOLUME /models
+EXPOSE 8020
+CMD ["uvicorn", "djarr_voice.app:app", "--host", "0.0.0.0", "--port", "8020"]

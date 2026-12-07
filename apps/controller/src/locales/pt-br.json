@@ -1,0 +1,37 @@
+{
+  "code": "pt-br",
+  "name": "Brazilian Portuguese",
+  "intl": "pt-BR",
+  "voices": {
+    "piper": "pt_BR-faber-medium",
+    "kokoro": "pf_dora"
+  },
+  "phrases": {
+    "ident": "Você está ouvindo {station}.",
+    "timeCheck": "Agora são {time}.",
+    "backAnnounce": "Essa foi {title}, de {artist}.",
+    "intro": "Agora vem {title}, de {artist}.",
+    "request": "Essa vai para {requester}, que pediu.",
+    "weather": "Agora em {place}: {weather}, {temp} graus.",
+    "news": "As manchetes, segundo {source}.",
+    "showStart": "Este é o {show}, com {dj}.",
+    "talkDisclaimer": "{show} é um programa de entretenimento. Os ouvintes que ligam e a nossa conselheira são personagens fictícios, e nada aqui é aconselhamento profissional.",
+    "aiBlock": "Esta é a {station}. A seguir: {genre}, com músicas escritas e interpretadas por IA."
+  },
+  "news": [
+    {
+      "name": "g1",
+      "url": "https://g1.globo.com/rss/g1/"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "pm_alex",
+      "pf_dora",
+      "pm_santa"
+    ],
+    "piper": [
+      "pt_BR-faber-medium"
+    ]
+  }
+}

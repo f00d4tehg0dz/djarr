@@ -1,0 +1,96 @@
+import { mkdir, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import type { LanguagePack } from "./i18n.js";
+import type { Settings } from "./settings.js";
+
+export interface VoiceChoice {
+  engine: "piper" | "kokoro" | "tone";
+  voice: string;
+  lang: string;
+}
+
+/**
+ * Pick an engine and voice for the station language. If the chosen engine
+ * has no voice for this language (Kokoro speaks 9), fall back to Piper.
+ */
+export function chooseVoice(s: Settings["voice"], pack: LanguagePack): VoiceChoice | null {
+  if (s.engine === "none") return null;
+  if (s.engine === "tone") return { engine: "tone", voice: "tone", lang: pack.code };
+  if (s.voice) return { engine: s.engine, voice: s.voice, lang: pack.code };
+  const preferred = pack.voices[s.engine];
+  if (preferred) return { engine: s.engine, voice: preferred, lang: pack.code };
+  if (pack.voices.piper) return { engine: "piper", voice: pack.voices.piper, lang: pack.code };
+  if (pack.voices.kokoro) return { engine: "kokoro", voice: pack.voices.kokoro, lang: pack.code };
+  return null;
+}
+
+export class VoiceClient {
+  constructor(
+    private baseUrl: string,
+    private clipsDir: string,
+    private fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  /** Render text to a WAV in the shared clips folder and return its path. */
+  async render(
+    text: string,
+    choice: VoiceChoice,
+    speed: number,
+    opts?: { bed?: string; bedLevelDb?: number },
+  ): Promise<string> {
+    const audio = await this.synthesize(text, choice, speed, opts);
+    await mkdir(this.clipsDir, { recursive: true });
+    const file = join(this.clipsDir, `${Date.now()}-${randomUUID().slice(0, 8)}.wav`);
+    await writeFile(file, audio);
+    return file;
+  }
+
+  /** Render text to WAV bytes. */
+  async synthesize(
+    text: string,
+    choice: VoiceChoice,
+    speed: number,
+    opts?: { bed?: string; bedLevelDb?: number },
+  ): Promise<Uint8Array> {
+    const res = await this.fetchImpl(`${this.baseUrl}/synthesize`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        text,
+        engine: choice.engine,
+        voice: choice.voice,
+        lang: choice.lang,
+        speed,
+        ...(opts?.bed ? { bed: opts.bed, bed_level_db: opts.bedLevelDb ?? -18 } : {}),
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    if (!res.ok) throw new Error(`voice answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
+  /** Delete clips older than maxAgeMs; they have long since aired. */
+  async sweep(maxAgeMs = 6 * 3600_000): Promise<number> {
+    let removed = 0;
+    let files: string[] = [];
+    try {
+      files = await readdir(this.clipsDir);
+    } catch {
+      return 0;
+    }
+    const cutoff = Date.now() - maxAgeMs;
+    for (const f of files) {
+      const p = join(this.clipsDir, f);
+      try {
+        if ((await stat(p)).mtimeMs < cutoff) {
+          await unlink(p);
+          removed++;
+        }
+      } catch {
+        // already gone
+      }
+    }
+    return removed;
+  }
+}

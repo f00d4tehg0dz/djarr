@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  controller:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @djarr/web build
+      - name: Bundle the mobile app (catches Metro resolution errors)
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir /tmp/mobile-export
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+
+  voice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/voice
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/voice/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  playout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Type-check the Liquidsoap script
+        run: docker run --rm -v "$PWD/services/playout:/s" savonet/liquidsoap:v2.4.0 liquidsoap --check /s/radio.liq
+      - name: Check the edge nginx config
+        run: |
+          docker build -t edge deploy/edge
+          docker run --rm --add-host icecast:127.0.0.1 --add-host controller:127.0.0.1 --entrypoint sh edge -c '/docker-entrypoint.d/40-djarr.sh && nginx -t'
+      - name: Validate compose files
+        run: |
+          docker compose --env-file .env.example config -q
+          docker compose -f deploy/truenas/docker-compose.yaml config -q
+
+  # The whole station in Docker, with a fake LLM and music engine, driven
+  # through a real browser: setup wizard, all three streams, requests.
+  e2e:
+    needs: [controller, playout]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: Build and start the stack
+        run: pnpm --filter @djarr/e2e stack:up
+        env:
+          E2E_BUILD: "1"
+      - run: pnpm --filter @djarr/e2e e2e
+        env:
+          CI: "1"
+      - name: Stop the stack (and print its logs)
+        if: always()
+        run: pnpm --filter @djarr/e2e stack:down
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+
+  images:
+    needs: [controller, voice, playout, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: djarr-controller
+            context: .
+            file: apps/controller/Dockerfile
+          - name: djarr-voice
+            context: services/voice
+            file: services/voice/Dockerfile
+          - name: djarr-playout
+            context: services/playout
+            file: services/playout/Dockerfile
+          - name: djarr-edge
+            context: deploy/edge
+            file: deploy/edge/Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:latest
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

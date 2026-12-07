@@ -1,0 +1,30 @@
+# TrueNAS SCALE
+
+There's a ready-made compose file at [`deploy/truenas/docker-compose.yaml`](../deploy/truenas/docker-compose.yaml) for **Apps → Discover Apps → Custom App → Install via YAML**.
+
+1. Make datasets for the app, e.g. `/mnt/tank/apps/djarr/data` and `/mnt/tank/apps/djarr/models`. Note the path of your music dataset too.
+2. Paste the YAML. Replace every value that starts with `CHANGE`, and fix up the `/mnt/tank` paths.
+3. Install, then open `http://<truenas-ip>:8480/admin`.
+
+It uses the published images (amd64 and arm64), so nothing gets built on the NAS.
+
+## "unauthorized" when pulling images
+
+If the install fails with something like `Head "https://ghcr.io/v2/.../djarr-edge/manifests/latest": unauthorized`, the images on GitHub's registry are private. GitHub makes new container packages private by default. Two ways to fix it:
+
+- **Make them public** (if you're the one publishing them). On GitHub go to your profile, **Packages**, open each `djarr-*` package, then **Package settings → Change visibility → Public**. You only do this once per package.
+- **Log in from the NAS.** Create a GitHub token with the `read:packages` scope, then in TrueNAS go to **Apps → Configuration → Manage Container Image Registries** and add `ghcr.io` with your GitHub username and that token. Or from a shell: `echo <token> | docker login ghcr.io -u <username> --password-stdin`.
+
+Building your own images? Point the `image:` lines at your registry, or build them on another machine with `docker compose build` and push them wherever your NAS can pull from.
+
+## LLM on the NAS
+
+No GPU? Use `qwen3:1.7b` or `qwen3:4b` with Ollama. Either add Ollama as its own TrueNAS app and point the brain at it, or point it at Ollama running on another machine on your network.
+
+## Sharing it
+
+Add the Cloudflare Tunnel service from the main `docker-compose.yml`, or point your existing reverse proxy at port 8480. See [sharing.md](sharing.md).
+
+## AI music on TrueNAS
+
+ACE-Step needs an NVIDIA GPU. If your NAS has one passed through to apps you can run it there, otherwise run it on a desktop with a GPU and set **AI music → Engine URL** to that machine. It only renders at night by default anyway.

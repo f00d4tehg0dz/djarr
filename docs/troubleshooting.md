@@ -1,0 +1,56 @@
+# Troubleshooting
+
+First stop is always the logs:
+
+```sh
+docker compose logs -f controller playout
+```
+
+## "unauthorized" pulling images
+
+The container images on GitHub's registry are private. See [truenas.md](truenas.md#unauthorized-when-pulling-images) for how to make them public or log in. Building locally with `docker compose up -d --build` skips the registry entirely.
+
+## Nothing plays
+
+- Check the controller found music: **Admin → Music** shows the track count. Zero means `MUSIC_PATH` is wrong or the folder isn't readable by the container.
+- Check playout is connected to Icecast: `docker compose logs playout | grep -i icecast`. A password error means `ICECAST_SOURCE_PASSWORD` doesn't match, usually because you changed it after first start. `docker compose up -d --force-recreate icecast playout` fixes that.
+
+## The DJ never talks
+
+- **Admin → Brain → Test the brain.** If it fails, the URL or model is wrong, or Ollama hasn't pulled the model yet.
+- Check the voice engine isn't `none`.
+- The first link after a fresh install waits on the voice model download. Give it a few minutes.
+- Over your daily token budget? The DJ uses short templates until midnight UTC.
+
+## The DJ sounds generic
+
+That's the template fallback, meaning the brain didn't answer in time. Common causes: the model is too big for the machine, or another app is hogging the GPU. Try `qwen3:1.7b`, or run Ollama on a beefier machine and point `BRAIN_BASE_URL` at it.
+
+## Talk episodes stay at "writing" for ages
+
+Normal on CPU. A full episode can take 15 to 40 minutes. If it fails, the error is shown on the episode in **Admin → Talk channel**. Make sure the brain test passes first.
+
+## AI music channel is silent
+
+It stays quiet until at least one song is rendered. In **Admin → AI music**:
+
+- **Test the engine** should say Online. If not, ACE-Step isn't running or `AI_MUSIC_URL` is wrong. `docker compose --profile aimusic logs acestep` shows why. First start downloads several GB of models.
+- Rendering only happens inside the render window (01:00 to 06:00 by default). Hit **Render now** to start straight away.
+- Out of GPU memory? See the GPU table in [channels.md](channels.md#running-the-music-model).
+
+## Stream cuts out or stutters behind a proxy
+
+Your reverse proxy is buffering. Turn off response buffering for `/stream/` and `/api/events`. See [sharing.md](sharing.md#option-3-your-own-reverse-proxy).
+
+## Let's Encrypt fails
+
+- DNS for `DJARR_DOMAIN` has to point at this machine and port 80 has to be reachable from the internet.
+- Run the certbot command again and read its output, it's usually clear about what's wrong.
+
+## Private station link doesn't work
+
+Changing the listener password invalidates every old link and QR code. Grab fresh ones from **Admin → Sharing**.
+
+## Messed something up
+
+**Admin → Backup** has the last 7 daily backups. Restore one and the controller restarts with it.

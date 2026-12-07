@@ -1,0 +1,37 @@
+{
+  "code": "it",
+  "name": "Italian",
+  "intl": "it-IT",
+  "voices": {
+    "piper": "it_IT-riccardo-x_low",
+    "kokoro": "if_sara"
+  },
+  "phrases": {
+    "ident": "State ascoltando {station}.",
+    "timeCheck": "Sono le {time}.",
+    "backAnnounce": "Era {title}, di {artist}.",
+    "intro": "Ecco {title}, di {artist}.",
+    "request": "Questa è per {requester}, che l'ha chiesta.",
+    "weather": "In questo momento a {place}: {weather}, {temp} gradi.",
+    "news": "Le notizie principali, da {source}.",
+    "showStart": "Questo è {show}, con {dj}.",
+    "talkDisclaimer": "{show} è un programma di intrattenimento. Gli ascoltatori che chiamano e la nostra consulente sono personaggi di fantasia, e niente di ciò che diciamo è un consiglio professionale.",
+    "aiBlock": "Questa è {station}. Ora: {genre}, con brani scritti ed eseguiti dall'IA."
+  },
+  "news": [
+    {
+      "name": "ANSA",
+      "url": "https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "im_nicola",
+      "if_sara"
+    ],
+    "piper": [
+      "it_IT-paola-medium",
+      "it_IT-riccardo-x_low"
+    ]
+  }
+}

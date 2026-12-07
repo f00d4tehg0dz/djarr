@@ -1,0 +1,24 @@
+# End-to-end test stack: the real djarr services plus a fake LLM and a fake
+# Paths are relative to the repository root (the first compose file).
+# music engine, so the whole station runs without models or a GPU.
+#   docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml --env-file e2e/.tmp/.env up -d --wait
+services:
+  controller:
+    environment:
+      BRAIN_PROVIDER: ollama
+      BRAIN_BASE_URL: http://fakebrain:11434
+      VOICE_ENGINE: tone
+      AI_MUSIC_URL: http://fakeace:8001
+    depends_on: [playout, voice, fakebrain, fakeace]
+
+  fakebrain:
+    image: node:22-bookworm-slim
+    command: ["node", "/fakes/brain.mjs"]
+    volumes:
+      - ./e2e/fakes:/fakes:ro
+
+  fakeace:
+    image: node:22-bookworm-slim
+    command: ["node", "/fakes/acestep.mjs"]
+    volumes:
+      - ./e2e/fakes:/fakes:ro

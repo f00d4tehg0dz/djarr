@@ -1,0 +1,192 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { Admin } from "../src/pages/Admin";
+import { backend, browserStubs, settings, station } from "./fake";
+
+/** A controller that only accepts the password "pw" and remembers saved settings. */
+function controller(initial = settings(), extra: Record<string, unknown> = {}) {
+  let current = initial;
+  const b = backend({
+    "GET /api/station": station({ setupComplete: initial.setupComplete }),
+    "GET /api/admin/settings": (_: unknown, { headers }: { headers: Headers }) =>
+      headers.get("authorization") === "Bearer pw" ? current : new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
+    "PUT /api/admin/settings": (patch: Record<string, unknown>) => (current = { ...current, ...patch } as typeof current),
+    "GET /api/admin/requests": { items: [{ id: 1, text: "more jazz", requester: "Ana", status: "played", note: null, created_at: "" }] },
+    "GET /api/admin/usage": { tokensToday: 1234, dailyBudget: 0 },
+    "GET /api/admin/library": { total: 3, bySource: { local: 3 } },
+    "GET /api/admin/share": { visibility: "unlisted", playerUrl: "http://radio.test", streamUrl: "http://radio.test/stream/radio", playlistUrl: "http://radio.test/listen.m3u", appLink: "djarr://add?url=x" },
+    ...extra,
+  });
+  return { ...b, saved: () => current };
+}
+
+async function signIn(password = "pw") {
+  await userEvent.type(screen.getByPlaceholderText("ADMIN_PASSWORD"), password);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+describe("admin console", () => {
+  it("rejects a wrong password, then signs in", async () => {
+    browserStubs();
+    controller();
+    render(<Admin />);
+    await signIn("nope");
+    expect(await screen.findByText("That password isn't right.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByPlaceholderText("ADMIN_PASSWORD"));
+    await signIn();
+    expect(await screen.findByRole("heading", { name: "djarr radio" })).toBeInTheDocument();
+    expect(screen.getByText(/“more jazz” from Ana/)).toBeInTheDocument();
+    expect(sessionStorage.getItem("djarr_admin")).toBe("pw");
+  });
+
+  it("walks through the setup wizard on first run", async () => {
+    browserStubs();
+    const c = controller(settings({ setupComplete: false }));
+    render(<Admin />);
+    await signIn();
+    expect(await screen.findByText("1. Name your station")).toBeInTheDocument();
+    const name = screen.getByLabelText("Station name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Night Owl FM");
+    await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(await screen.findByText("2. Pick a brain")).toBeInTheDocument();
+    expect(c.saved().station.name).toBe("Night Owl FM");
+    for (const step of ["3. Choose a voice", "4. Add your music", "5. Share it"]) {
+      await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+      expect(await screen.findByText(step)).toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await waitFor(() => expect(c.saved().setupComplete).toBe(true));
+    expect(await screen.findByRole("heading", { name: "Night Owl FM" })).toBeInTheDocument();
+  });
+
+  it("edits settings and saves only when something changed", async () => {
+    browserStubs();
+    const c = controller();
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    const save = await screen.findByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "DJ" }));
+    const name = screen.getByLabelText("DJ name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Remy");
+    await userEvent.click(save);
+    expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
+    expect(c.saved().dj.name).toBe("Remy");
+    expect(save).toBeDisabled();
+  });
+
+  it("tests the brain and reports the reply", async () => {
+    browserStubs();
+    controller(settings(), { "POST /api/admin/brain/test": { ok: true, reply: "on air", ms: 812 } });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Brain" }));
+    expect(await screen.findByText(/Used today: about 1,234 tokens/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Test the brain" }));
+    expect(await screen.findByText("Replied “on air” in 812 ms")).toBeInTheDocument();
+  });
+
+  it("manages the AI music channel", async () => {
+    browserStubs();
+    const playlist = {
+      id: 1,
+      label: "December 2026",
+      status: "live",
+      language: "en",
+      genres: ["pop", "rock"],
+      createdAt: "",
+      liveAt: "2026-12-07T00:00:00Z",
+      archivedAt: null,
+      counts: { pop: { brief: 0, rendering: 0, ready: 2, failed: 0 }, rock: { brief: 0, rendering: 0, ready: 1, failed: 1 } },
+      complete: true,
+    };
+    const c = controller(settings({ aiMusic: { enabled: true, genres: ["pop", "rock"], songsPerGenre: 2 } }), {
+      "GET /api/admin/ai": { enabled: true, engine: { url: "http://acestep:8001", online: true }, activity: null, renderNow: false, rendering: false, nextRotation: "2027-01-06T00:00:00Z", playlists: [playlist] },
+      "GET /api/admin/ai/playlists/1/songs": {
+        items: [
+          { id: 5, genre: "pop", title: "Golden Hour", caption: "bright pop", lyrics: "[Chorus]\nWe are golden", bpm: 118, keyScale: "C Major", instrumental: false, status: "ready", duration: 180, error: null, attempts: 1, plays: 3 },
+          { id: 6, genre: "rock", title: "Broken Amp", caption: "rock", lyrics: "", bpm: null, keyScale: null, instrumental: false, status: "failed", duration: null, error: "out of memory", attempts: 3, plays: 0 },
+        ],
+      },
+      "POST /api/admin/ai/render-now": { renderNow: true },
+      "POST /api/admin/ai/playlists/1/retry": { retried: 1 },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "AI music" }));
+    expect(await screen.findByText("Online")).toBeInTheDocument();
+    expect(screen.getByText(/3 of 4 songs ready · 1 failed/)).toBeInTheDocument();
+    expect(screen.getByText(/Every song is ready\./)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Songs" }));
+    expect(await screen.findByText(/failed: out of memory/)).toBeInTheDocument();
+    const golden = screen.getByText("Golden Hour").closest("li")!;
+    expect(within(golden).getByText(/played 3×/)).toBeInTheDocument();
+    await userEvent.click(within(golden).getByRole("button", { name: "Lyrics" }));
+    expect(screen.getByText(/We are golden/)).toBeInTheDocument();
+    expect(screen.getByText(/118 BPM · C Major/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Retry failed" }));
+    expect(await screen.findByText("Failed songs will be tried again.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Render now" }));
+    expect(c.calls.find((x) => x.path === "/api/admin/ai/render-now")!.body).toEqual({ on: true });
+
+    // Genres are a comma-separated list.
+    const genres = screen.getByLabelText(/Genre blocks/);
+    await userEvent.clear(genres);
+    await userEvent.type(genres, "jazz, lo-fi");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(c.saved().aiMusic.genres).toEqual(["jazz", "lo-fi"]));
+    // Every admin call carries the password.
+    expect(c.calls.filter((x) => x.path.startsWith("/api/admin/")).every((x) => x.auth === "Bearer pw")).toBe(true);
+  });
+
+  it("lists talk episodes and makes one on demand", async () => {
+    browserStubs();
+    const c = controller(settings({ talk: { enabled: true } }), {
+      "GET /api/admin/talk/episodes": {
+        producing: false,
+        airing: null,
+        items: [
+          { id: "e1", showId: "talk-it-out", title: "Mixed Signals", status: "ready", progress: null, error: null, slotKey: null, createdAt: "", readyAt: "", airings: 2, talkMinutes: 38, songs: 14 },
+          { id: "e2", showId: "talk-it-out", title: "", status: "failed", progress: null, error: "The brain didn't return a usable episode plan.", slotKey: null, createdAt: "", readyAt: null, airings: 0, talkMinutes: null, songs: null },
+        ],
+      },
+      "POST /api/admin/talk/produce": { id: "e3" },
+      "GET /api/admin/talk/episodes/e1": { title: "Mixed Signals", transcript: [{ label: "Opening", lines: [{ role: "host", name: "Remy", text: "Good evening, night owls." }] }] },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Talk channel" }));
+    expect(await screen.findByText(/38 min talk, 14 songs · aired 2×/)).toBeInTheDocument();
+    expect(screen.getByText(/Failed: The brain didn't return/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Script" }));
+    expect(await screen.findByText("Good evening, night owls.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Make an episode now" }));
+    expect(c.calls.find((x) => x.path === "/api/admin/talk/produce")!.body).toEqual({ showId: "talk-it-out" });
+  });
+});
+
+describe("backups", () => {
+  it("lists daily backups and restores an uploaded one", async () => {
+    browserStubs();
+    const c = controller(settings(), {
+      "GET /api/admin/backups": { items: [{ name: "djarr-2026-12-07.db", bytes: 245760, createdAt: "2026-12-07T03:00:00Z" }] },
+      "POST /api/admin/restore": { ok: true, stationName: "Night Owl FM", restarting: true },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Backup" }));
+    expect(await screen.findByText("djarr-2026-12-07.db")).toBeInTheDocument();
+    expect(screen.getByText(/246 KB/)).toBeInTheDocument();
+    const restore = screen.getByRole("button", { name: "Restore this backup" });
+    expect(restore).toBeDisabled();
+    await userEvent.upload(screen.getByLabelText("Backup file"), new File([new Uint8Array(200)], "djarr.db"));
+    await userEvent.click(restore);
+    expect(await screen.findByText(/Restoring “Night Owl FM”/)).toBeInTheDocument();
+    expect(c.calls.find((x) => x.path === "/api/admin/restore")!.auth).toBe("Bearer pw");
+  });
+});

@@ -1,0 +1,37 @@
+{
+  "code": "hi",
+  "name": "Hindi",
+  "intl": "hi-IN",
+  "voices": {
+    "piper": "hi_IN-pratham-medium",
+    "kokoro": "hf_alpha"
+  },
+  "phrases": {
+    "ident": "आप सुन रहे हैं {station}।",
+    "timeCheck": "अभी {time} बजे हैं।",
+    "backAnnounce": "यह था {artist} का {title}।",
+    "intro": "अब सुनिए {artist} का {title}।",
+    "request": "यह गाना {requester} के लिए, जिन्होंने इसकी फ़रमाइश की।",
+    "weather": "{place} में अभी {weather}, तापमान {temp} डिग्री।",
+    "news": "{source} से मुख्य समाचार।",
+    "showStart": "यह है {show}, और मैं हूँ {dj}।",
+    "talkDisclaimer": "{show} एक मनोरंजन कार्यक्रम है। फ़ोन करने वाले श्रोता और हमारी काउंसलर काल्पनिक पात्र हैं, और इस शो की कोई भी बात पेशेवर सलाह नहीं है।",
+    "aiBlock": "यह है {station}. आगे सुनिए {genre}, हर गाना AI ने लिखा और गाया है।"
+  },
+  "news": [
+    {
+      "name": "BBC हिंदी",
+      "url": "https://feeds.bbci.co.uk/hindi/rss.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "hm_omega",
+      "hf_beta",
+      "hm_psi"
+    ],
+    "piper": [
+      "hi_IN-pratham-medium"
+    ]
+  }
+}

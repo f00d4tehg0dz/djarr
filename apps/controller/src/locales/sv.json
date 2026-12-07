@@ -1,0 +1,33 @@
+{
+  "code": "sv",
+  "name": "Swedish",
+  "intl": "sv-SE",
+  "voices": {
+    "piper": "sv_SE-nst-medium",
+    "kokoro": null
+  },
+  "phrases": {
+    "ident": "Du lyssnar på {station}.",
+    "timeCheck": "Klockan är {time}.",
+    "backAnnounce": "Det var {title} med {artist}.",
+    "intro": "Här är {title} med {artist}.",
+    "request": "Den här går till {requester}, som önskade den.",
+    "weather": "Just nu i {place}: {weather}, {temp} grader.",
+    "news": "Nyheterna i korthet, från {source}.",
+    "showStart": "Det här är {show}, med {dj}.",
+    "talkDisclaimer": "{show} är underhållning. Våra lyssnare som ringer in och vår rådgivare är påhittade personer, och inget i programmet är professionell rådgivning.",
+    "aiBlock": "Det här är {station}. Nu blir det {genre}, varje låt skriven och framförd av AI."
+  },
+  "news": [
+    {
+      "name": "SVT Nyheter",
+      "url": "https://www.svt.se/nyheter/rss.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [],
+    "piper": [
+      "sv_SE-nst-medium"
+    ]
+  }
+}

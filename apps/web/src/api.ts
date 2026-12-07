@@ -1,0 +1,277 @@
+export interface Station {
+  name: string;
+  tagline: string;
+  language: string;
+  dj: string;
+  show: string | null;
+  streamUrl: string;
+  shareUrl: string;
+  requestsEnabled: boolean;
+  visibility: "public" | "unlisted" | "private";
+  requiresPassword: boolean;
+  setupComplete: boolean;
+  plan: string;
+  languages: { code: string; name: string }[];
+  talk: { enabled: false } | { enabled: true; name: string; streamUrl: string };
+  ai: { enabled: false } | { enabled: true; name: string; streamUrl: string };
+}
+
+export interface AiMusic {
+  enabled: boolean;
+  engine: { url: string; apiKey: string; model: string; thinking: boolean; steps: number };
+  genres: string[];
+  songsPerGenre: number;
+  songSeconds: number;
+  instrumentalShare: number;
+  announceBlocks: boolean;
+  blockMinutes: number;
+  rotationDays: number;
+  leadDays: number;
+  renderWindow: { start: string; end: string };
+  keepArchive: boolean;
+  archiveLimit: number;
+}
+
+export type SongStatus = "brief" | "rendering" | "ready" | "failed";
+
+export interface AiPlaylist {
+  id: number;
+  label: string;
+  status: "building" | "live" | "archived";
+  language: string;
+  genres: string[];
+  createdAt: string;
+  liveAt: string | null;
+  counts: Record<string, Record<SongStatus, number>>;
+  complete: boolean;
+}
+
+export interface AiSong {
+  id: number;
+  genre: string;
+  title: string;
+  caption: string;
+  lyrics: string;
+  bpm: number | null;
+  keyScale: string | null;
+  instrumental: boolean;
+  status: SongStatus;
+  duration: number | null;
+  error: string | null;
+  attempts: number;
+  plays: number;
+}
+
+export interface TalkCharacter {
+  name: string;
+  description: string;
+  voiceEngine: string;
+  voice: string;
+}
+
+export interface ShowTemplate {
+  id: string;
+  title: string;
+  format: "call-in" | "conversation";
+  premise: string;
+  durationMinutes: number;
+  segments: number;
+  topics: string[];
+  host: TalkCharacter;
+  guest: TalkCharacter | null;
+  musicBreaks: boolean;
+  disclaimer: boolean;
+}
+
+export interface TalkSlot {
+  days: number[];
+  start: string;
+  showId: string;
+}
+
+export interface EpisodeSummary {
+  id: string;
+  showId: string;
+  title: string;
+  status: "queued" | "writing" | "rendering" | "ready" | "failed";
+  progress: string | null;
+  error: string | null;
+  slotKey: string | null;
+  createdAt: string;
+  airings: number;
+  talkMinutes: number | null;
+  songs: number | null;
+}
+
+export interface OnAir {
+  kind: "track" | "voice" | "news" | "jingle" | "talk" | "safety";
+  title: string;
+  artist: string;
+  script: string | null;
+  startedAt: string;
+  host: string | null;
+  show: string | null;
+  /** AI music channel: the generated song's id. */
+  aiSongId?: number;
+}
+
+export interface Persona {
+  id: string;
+  name: string;
+  style: string;
+  voiceEngine: string;
+  voice: string;
+  talkEvery: number;
+  genres: string[];
+}
+
+export interface Slot {
+  days: number[];
+  start: string;
+  end: string;
+  personaId: string;
+  show: string;
+}
+
+export interface Headline {
+  title: string;
+  source: string;
+  published: string | null;
+}
+
+export interface HistoryItem {
+  kind: string;
+  title: string;
+  artist: string;
+  script: string | null;
+  started_at: string;
+}
+
+export interface Settings {
+  station: { name: string; tagline: string; language: string; timezone: string; location: { label: string; latitude: number; longitude: number } | null };
+  brain: { provider: string; model: string; baseUrl: string; apiKey: string; temperature: number; dailyTokenBudget: number };
+  voice: { engine: string; voice: string; speed: number };
+  dj: { name: string; style: string; talkEvery: number; maxWords: number; aiPicks: boolean };
+  sources: {
+    navidrome: { enabled: boolean; url: string; user: string; password: string };
+    jellyfin: { enabled: boolean; url: string; apiKey: string };
+    plex: { enabled: boolean; url: string; token: string };
+  };
+  access: { visibility: "public" | "unlisted" | "private"; listenerPassword: string };
+  requests: { enabled: boolean; perListenerPerHour: number };
+  personas: Persona[];
+  schedule: Slot[];
+  news: { enabled: boolean; everyMinutes: number; maxHeadlines: number; feeds: string[] };
+  imaging: { jingles: boolean; jingleEvery: number; beds: boolean; bedLevelDb: number };
+  talk: { enabled: boolean; shows: ShowTemplate[]; schedule: TalkSlot[]; reruns: boolean; produceAheadHours: number; keepEpisodes: number };
+  aiMusic: AiMusic;
+  setupComplete: boolean;
+  [section: string]: unknown;
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init: RequestInit = {}, adminPassword?: string): Promise<T> {
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  if (init.body && !headers["content-type"]) headers["content-type"] = "application/json";
+  if (adminPassword) headers.authorization = `Bearer ${adminPassword}`;
+  const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
+  const text = await res.text();
+  const body = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new HttpError(res.status, body.error ?? `Request failed (${res.status})`);
+  return body as T;
+}
+
+export const api = {
+  station: () => call<Station>("/api/station"),
+  nowPlaying: () => call<{ onAir: OnAir | null }>("/api/now-playing"),
+  history: (limit = 15) => call<{ items: HistoryItem[] }>(`/api/history?limit=${limit}`),
+  request: (text: string, name: string) =>
+    call<{ id: number; status: string }>("/api/requests", { method: "POST", body: JSON.stringify({ text, name }) }),
+  requestStatus: (id: number) => call<{ id: number; status: string; note: string | null }>(`/api/requests/${id}`),
+  schedule: () =>
+    call<{ timezone: string; defaultHost: string; slots: { days: number[]; start: string; end: string; show: string | null; host: string }[] }>("/api/schedule"),
+  talkNow: () => call<{ onAir: OnAir | null; episode: { title: string; show: string } | null }>("/api/talk/now-playing"),
+  talkSchedule: () =>
+    call<{ timezone: string; upcoming: { show: string; host: string; guest: string | null; premise: string; start: string; end: string }[] }>("/api/talk/schedule"),
+  aiNow: () =>
+    call<{
+      onAir: OnAir | null;
+      song: { title: string; genre: string; caption: string; lyrics: string; instrumental: boolean; cover?: string } | null;
+      playlist: string | null;
+    }>("/api/ai/now-playing"),
+  aiSchedule: () =>
+    call<{ timezone: string; playlist: { label: string; songs: { title: string; genre: string }[] } | null; blocks: { genre: string; start: string; end: string }[] }>(
+      "/api/ai/schedule",
+    ),
+  login: (password: string) => call<{ ok: boolean; key: string | null }>("/api/auth", { method: "POST", body: JSON.stringify({ password }) }),
+};
+
+export function adminApi(password: string) {
+  const a = <T>(path: string, init: RequestInit = {}) => call<T>(path, init, password);
+  return {
+    settings: () => a<Settings>("/api/admin/settings"),
+    save: (patch: Partial<Settings>) => a<Settings>("/api/admin/settings", { method: "PUT", body: JSON.stringify(patch) }),
+    rescan: () => a<{ total: number; bySource: Record<string, number> }>("/api/admin/library/scan", { method: "POST" }),
+    library: () => a<{ total: number; bySource: Record<string, number> }>("/api/admin/library"),
+    testBrain: () => a<{ ok: boolean; reply?: string; ms?: number; error?: string }>("/api/admin/brain/test", { method: "POST" }),
+    testSource: (name: string, cfg: object) =>
+      a<{ ok: boolean; error?: string }>(`/api/admin/sources/${name}/test`, { method: "POST", body: JSON.stringify(cfg) }),
+    usage: () => a<{ tokensToday: number; dailyBudget: number }>("/api/admin/usage"),
+    share: () => a<{ visibility: string; playerUrl: string; streamUrl: string; playlistUrl: string; appLink: string }>("/api/admin/share"),
+    onAirHost: () => a<{ personaId: string; name: string; show: string | null }>("/api/admin/on-air-host"),
+    newsDefaults: () => a<{ language: string; feeds: { name: string; url: string }[] }>("/api/admin/news/defaults"),
+    newsPreview: (feeds: string[]) =>
+      a<{ feeds: string[]; headlines: Headline[] }>("/api/admin/news/preview", { method: "POST", body: JSON.stringify({ feeds }) }),
+    imaging: () => a<{ dir: string; jingles: string[]; beds: string[] }>("/api/admin/imaging"),
+    talkEpisodes: () => a<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] }>("/api/admin/talk/episodes"),
+    talkEpisode: (id: string) => a<{ title: string; transcript: { label: string; lines: { role: string; name: string; text: string }[] }[] }>(`/api/admin/talk/episodes/${id}`),
+    produce: (showId: string) => a<{ id: string }>("/api/admin/talk/produce", { method: "POST", body: JSON.stringify({ showId }) }),
+    airEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}/air`, { method: "POST" }),
+    deleteEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}`, { method: "DELETE" }),
+    ai: () =>
+      a<{
+        enabled: boolean;
+        engine: { url: string; online: boolean };
+        activity: string | null;
+        renderNow: boolean;
+        rendering: boolean;
+        nextRotation: string | null;
+        playlists: AiPlaylist[];
+      }>("/api/admin/ai"),
+    aiSongs: (id: number) => a<{ items: AiSong[] }>(`/api/admin/ai/playlists/${id}/songs`),
+    aiNewPlaylist: () => a<AiPlaylist>("/api/admin/ai/playlists", { method: "POST" }),
+    aiGoLive: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/playlists/${id}/live`, { method: "POST" }),
+    aiDeletePlaylist: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/playlists/${id}`, { method: "DELETE" }),
+    aiRetry: (id: number) => a<{ retried: number }>(`/api/admin/ai/playlists/${id}/retry`, { method: "POST" }),
+    aiRenderNow: (on: boolean) => a<{ renderNow: boolean }>("/api/admin/ai/render-now", { method: "POST", body: JSON.stringify({ on }) }),
+    aiDeleteSong: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/songs/${id}`, { method: "DELETE" }),
+    aiTestEngine: () => a<{ ok: boolean }>("/api/admin/ai/engine/test", { method: "POST" }),
+    backups: () => a<{ items: { name: string; bytes: number; createdAt: string }[] }>("/api/admin/backups"),
+    /** Download a backup file (fresh when no name is given) and hand it to the browser. */
+    downloadBackup: async (name?: string) => {
+      const res = await fetch(name ? `/api/admin/backups/${encodeURIComponent(name)}` : "/api/admin/backup", { headers: { authorization: `Bearer ${password}` } });
+      if (!res.ok) throw new HttpError(res.status, `Backup failed (${res.status})`);
+      const blob = await res.blob();
+      const file = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? name ?? "djarr.db";
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = file;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      return file;
+    },
+    restore: (file: Blob) =>
+      call<{ ok: boolean; stationName: string | null; restarting: boolean }>(
+        "/api/admin/restore",
+        { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } },
+        password,
+      ),
+    requests: () => a<{ items: { id: number; text: string; requester: string; status: string; note: string | null; created_at: string }[] }>("/api/admin/requests"),
+  };
+}
+export type AdminApi = ReturnType<typeof adminApi>;

@@ -1,0 +1,38 @@
+{
+  "code": "zh",
+  "name": "Mandarin Chinese",
+  "intl": "zh-CN",
+  "voices": {
+    "piper": "zh_CN-huayan-medium",
+    "kokoro": "zf_xiaobei"
+  },
+  "phrases": {
+    "ident": "您正在收听{station}。",
+    "timeCheck": "现在是{time}。",
+    "backAnnounce": "刚才播放的是{artist}的《{title}》。",
+    "intro": "接下来是{artist}的《{title}》。",
+    "request": "这首歌送给点歌的{requester}。",
+    "weather": "{place}现在{weather}，气温{temp}度。",
+    "news": "下面是来自{source}的新闻摘要。",
+    "showStart": "这里是{show}，我是{dj}。",
+    "talkDisclaimer": "{show}是一档娱乐节目。来电的听众和我们的咨询师都是虚构人物，节目内容不构成任何专业建议。",
+    "aiBlock": "这里是{station}。接下来是{genre}，每首歌都由AI创作和演唱。"
+  },
+  "news": [
+    {
+      "name": "BBC中文",
+      "url": "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "zm_yunjian",
+      "zf_xiaoni",
+      "zm_yunxi",
+      "zf_xiaoxiao"
+    ],
+    "piper": [
+      "zh_CN-huayan-medium"
+    ]
+  }
+}

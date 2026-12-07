@@ -1,0 +1,99 @@
+# djarr for TrueNAS SCALE (24.10 and later).
+#
+# Apps → Discover Apps → ⋮ → Install via YAML, paste this file, then edit the
+# values marked CHANGE. Create two datasets first, for example:
+#   /mnt/tank/apps/djarr   (app data: database, voice clips, models)
+#   /mnt/tank/music        (your music; mounted read-only)
+#   /mnt/tank/apps/djarr/station-audio   (optional: jingles/ and beds/ folders)
+# The web player and admin console are then at http://<truenas-ip>:8480.
+# Media servers (Plex, Navidrome, Jellyfin) can be added in the admin console.
+# If pulling fails with "unauthorized", the ghcr.io images are private: make the
+# djarr-* packages public on GitHub, or add ghcr.io under Apps > Configuration >
+# Manage Container Image Registries with a token that has read:packages.
+
+name: djarr
+
+services:
+  controller:
+    image: ghcr.io/f00d4tehg0dz/djarr-controller:latest
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: CHANGE-admin-password
+      INTERNAL_TOKEN: CHANGE-any-random-string
+      PUBLIC_URL: http://CHANGE-truenas-ip:8480
+      PLAYOUT_URL: http://playout:8010
+      VOICE_URL: http://voice:8020
+      TZ: Etc/UTC
+      STATION_NAME: djarr radio
+      STATION_LANGUAGE: en
+      BRAIN_PROVIDER: ollama
+      BRAIN_MODEL: qwen3:4b
+      # The TrueNAS Ollama app, or any other Ollama on your network.
+      BRAIN_BASE_URL: http://CHANGE-truenas-ip:30068
+      VOICE_ENGINE: kokoro
+    volumes:
+      - /mnt/tank/apps/djarr/data:/data
+      - /mnt/tank/music:/music:ro
+      - /mnt/tank/apps/djarr/station-audio:/station-audio:ro
+    depends_on: [playout, voice]
+
+  playout:
+    image: ghcr.io/f00d4tehg0dz/djarr-playout:latest
+    restart: unless-stopped
+    environment:
+      CONTROLLER_URL: http://controller:8080
+      INTERNAL_TOKEN: CHANGE-any-random-string
+      ICECAST_HOST: icecast
+      ICECAST_SOURCE_PASSWORD: CHANGE-source-password
+      STATION_NAME: djarr radio
+    volumes:
+      - /mnt/tank/apps/djarr/data:/data
+      - /mnt/tank/music:/music:ro
+      - /mnt/tank/apps/djarr/station-audio:/station-audio:ro
+    depends_on: [icecast]
+
+  icecast:
+    image: libretime/icecast:2.4.4
+    restart: unless-stopped
+    environment:
+      ICECAST_SOURCE_PASSWORD: CHANGE-source-password
+      ICECAST_ADMIN_PASSWORD: CHANGE-admin-password
+      # Music, talk and AI music streams.
+      ICECAST_MAX_SOURCES: "4"
+
+  voice:
+    image: ghcr.io/f00d4tehg0dz/djarr-voice:latest
+    restart: unless-stopped
+    volumes:
+      - /mnt/tank/apps/djarr/models:/models
+      - /mnt/tank/apps/djarr/station-audio:/station-audio:ro
+
+  edge:
+    image: ghcr.io/f00d4tehg0dz/djarr-edge:latest
+    restart: unless-stopped
+    ports:
+      - "8480:80"
+    depends_on: [controller, icecast]
+
+  # Optional: the AI music channel's music model (ACE-Step 1.5). Needs an NVIDIA
+  # GPU passed through to apps (Apps → Configuration → Settings → GPU). Remove
+  # the # signs to enable, build the image once on a PC with:
+  #   docker build -t djarr-acestep https://github.com/ace-step/ACE-Step-1.5.git#v0.1.8
+  # or point the console's AI music engine URL at a GPU machine on your network.
+  # acestep:
+  #   image: djarr-acestep
+  #   restart: unless-stopped
+  #   environment:
+  #     ACESTEP_MODE: api
+  #     ACESTEP_CONFIG_PATH: acestep-v15-turbo
+  #     ACESTEP_LM_MODEL_PATH: acestep-5Hz-lm-0.6B
+  #   volumes:
+  #     - /mnt/tank/apps/djarr/acestep:/app/checkpoints
+  #   shm_size: 2gb
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: all
+  #             capabilities: [gpu]

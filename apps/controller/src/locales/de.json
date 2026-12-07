@@ -1,0 +1,35 @@
+{
+  "code": "de",
+  "name": "German",
+  "intl": "de-DE",
+  "voices": {
+    "piper": "de_DE-thorsten-medium",
+    "kokoro": null
+  },
+  "phrases": {
+    "ident": "Sie hören {station}.",
+    "timeCheck": "Es ist {time}.",
+    "backAnnounce": "Das war {title} von {artist}.",
+    "intro": "Hier kommt {title} von {artist}.",
+    "request": "Der geht raus an {requester}, auf Wunsch.",
+    "weather": "Gerade in {place}: {weather}, {temp} Grad.",
+    "news": "Die Schlagzeilen, von {source}.",
+    "showStart": "Hier ist {show}, mit {dj}.",
+    "talkDisclaimer": "{show} ist eine Unterhaltungssendung. Unsere Anrufer und unsere Beraterin sind erfundene Figuren, und nichts hier ist eine professionelle Beratung.",
+    "aiBlock": "Hier ist {station}. Als Nächstes: {genre}, jeder Song von KI geschrieben und gesungen."
+  },
+  "news": [
+    {
+      "name": "tagesschau",
+      "url": "https://www.tagesschau.de/xml/rss2/"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [],
+    "piper": [
+      "de_DE-eva_k-x_low",
+      "de_DE-karlsson-low",
+      "de_DE-thorsten-medium"
+    ]
+  }
+}

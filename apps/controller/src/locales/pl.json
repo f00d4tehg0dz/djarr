@@ -1,0 +1,29 @@
+{
+  "code": "pl",
+  "name": "Polish",
+  "intl": "pl-PL",
+  "voices": {
+    "piper": "pl_PL-gosia-medium",
+    "kokoro": null
+  },
+  "phrases": {
+    "ident": "Słuchasz {station}.",
+    "timeCheck": "Jest godzina {time}.",
+    "backAnnounce": "To było {title}, {artist}.",
+    "intro": "A teraz {title}, {artist}.",
+    "request": "Ten utwór dla {requester}, na życzenie.",
+    "weather": "W tej chwili w {place}: {weather}, {temp} stopni.",
+    "news": "Najważniejsze wiadomości, według {source}.",
+    "showStart": "To jest {show}, a przy mikrofonie {dj}.",
+    "talkDisclaimer": "{show} to program rozrywkowy. Dzwoniący słuchacze i nasza doradczyni to postacie fikcyjne, a nic w tej audycji nie jest profesjonalną poradą.",
+    "aiBlock": "Tu {station}. Teraz: {genre}, każda piosenka napisana i wykonana przez AI."
+  },
+  "news": [],
+  "voicePool": {
+    "kokoro": [],
+    "piper": [
+      "pl_PL-darkman-medium",
+      "pl_PL-gosia-medium"
+    ]
+  }
+}

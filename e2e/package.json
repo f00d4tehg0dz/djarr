@@ -1,0 +1,15 @@
+{
+  "name": "@djarr/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:down": "node scripts/stack.mjs down"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

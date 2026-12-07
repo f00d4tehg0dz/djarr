@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "djarr",
+    "slug": "djarr",
+    "version": "0.4.0",
+    "scheme": "djarr",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#14121a",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "io.github.f00d4tehg0dz.djarr",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": true },
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "io.github.f00d4tehg0dz.djarr",
+      "adaptiveIcon": { "foregroundImage": "./assets/icon.png", "backgroundColor": "#14121a" },
+      "usesCleartextTraffic": true
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-audio", { "enableBackgroundPlayback": true }],
+      ["expo-camera", { "cameraPermission": "djarr uses the camera to scan a station's QR code.", "recordAudioAndroid": false }]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "djarr",
+  "private": true,
+  "description": "Self-hosted AI radio DJ: one shared broadcast, an AI DJ that talks between tracks.",
+  "license": "AGPL-3.0-or-later",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @djarr/controller dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

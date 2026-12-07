@@ -1,0 +1,38 @@
+{
+  "code": "es",
+  "name": "Spanish",
+  "intl": "es-ES",
+  "voices": {
+    "piper": "es_ES-davefx-medium",
+    "kokoro": "ef_dora"
+  },
+  "phrases": {
+    "ident": "Estás escuchando {station}.",
+    "timeCheck": "Son las {time}.",
+    "backAnnounce": "Eso fue {title}, de {artist}.",
+    "intro": "Ahora suena {title}, de {artist}.",
+    "request": "Esta va para {requester}, que la pidió.",
+    "weather": "Ahora mismo en {place}: {weather}, {temp} grados.",
+    "news": "Los titulares, según {source}.",
+    "showStart": "Esto es {show}, con {dj}.",
+    "talkDisclaimer": "{show} es un programa de entretenimiento. Los oyentes que llaman y nuestra consejera son personajes de ficción, y nada de lo que se dice aquí es consejo profesional.",
+    "aiBlock": "Esto es {station}. A continuación: {genre}, con canciones escritas e interpretadas por IA."
+  },
+  "news": [
+    {
+      "name": "El País",
+      "url": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "em_alex",
+      "ef_dora",
+      "em_santa"
+    ],
+    "piper": [
+      "es_ES-sharvard-medium",
+      "es_MX-ald-medium"
+    ]
+  }
+}

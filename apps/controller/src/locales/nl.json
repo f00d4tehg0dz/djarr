@@ -1,0 +1,34 @@
+{
+  "code": "nl",
+  "name": "Dutch",
+  "intl": "nl-NL",
+  "voices": {
+    "piper": "nl_NL-mls-medium",
+    "kokoro": null
+  },
+  "phrases": {
+    "ident": "Je luistert naar {station}.",
+    "timeCheck": "Het is {time}.",
+    "backAnnounce": "Dat was {title} van {artist}.",
+    "intro": "Hier is {title} van {artist}.",
+    "request": "Deze is voor {requester}, op verzoek.",
+    "weather": "Op dit moment in {place}: {weather}, {temp} graden.",
+    "news": "Het nieuws in het kort, van {source}.",
+    "showStart": "Dit is {show}, met {dj}.",
+    "talkDisclaimer": "{show} is entertainment. Onze bellers en onze adviseur zijn verzonnen personages, en niets in dit programma is professioneel advies.",
+    "aiBlock": "Dit is {station}. Hierna: {genre}, elk nummer geschreven en gezongen door AI."
+  },
+  "news": [
+    {
+      "name": "NOS",
+      "url": "https://feeds.nos.nl/nosnieuwsalgemeen"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [],
+    "piper": [
+      "nl_BE-nathalie-medium",
+      "nl_NL-mls-medium"
+    ]
+  }
+}

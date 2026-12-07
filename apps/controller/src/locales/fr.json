@@ -1,0 +1,36 @@
+{
+  "code": "fr",
+  "name": "French",
+  "intl": "fr-FR",
+  "voices": {
+    "piper": "fr_FR-siwis-medium",
+    "kokoro": "ff_siwis"
+  },
+  "phrases": {
+    "ident": "Vous écoutez {station}.",
+    "timeCheck": "Il est {time}.",
+    "backAnnounce": "C'était {title}, de {artist}.",
+    "intro": "Voici {title}, de {artist}.",
+    "request": "Celle-ci est pour {requester}, qui l'a demandée.",
+    "weather": "En ce moment à {place} : {weather}, {temp} degrés.",
+    "news": "Les titres de l'actualité, avec {source}.",
+    "showStart": "Vous êtes dans {show}, avec {dj}.",
+    "talkDisclaimer": "{show} est une émission de divertissement. Nos auditeurs et notre conseillère sont des personnages de fiction, et rien ici ne remplace un avis professionnel.",
+    "aiBlock": "Vous écoutez {station}. Au programme : {genre}, des chansons écrites et interprétées par une IA."
+  },
+  "news": [
+    {
+      "name": "Le Monde",
+      "url": "https://www.lemonde.fr/rss/une.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "ff_siwis"
+    ],
+    "piper": [
+      "fr_FR-upmc-medium",
+      "fr_FR-tom-medium"
+    ]
+  }
+}

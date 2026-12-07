@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 400" width="620" height="200" role="img" aria-label="djarr">
+  <g transform="translate(24 24) scale(0.6875)">
+    <rect width="512" height="512" rx="112" fill="#14121a"/>
+    <circle cx="256" cy="256" r="150" fill="none" stroke="#ff6b3d" stroke-width="28"/>
+    <circle cx="256" cy="256" r="88" fill="none" stroke="#ff6b3d" stroke-width="28" opacity=".7"/>
+    <circle cx="256" cy="256" r="34" fill="#ff6b3d"/>
+  </g>
+  <text x="420" y="270" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="230" font-weight="800" letter-spacing="-6" fill="#f3f0f7">djarr</text>
+</svg>

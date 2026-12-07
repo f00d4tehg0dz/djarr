@@ -1,0 +1,36 @@
+{
+  "code": "ja",
+  "name": "Japanese",
+  "intl": "ja-JP",
+  "voices": {
+    "piper": null,
+    "kokoro": "jf_alpha"
+  },
+  "phrases": {
+    "ident": "お聴きの放送は{station}です。",
+    "timeCheck": "時刻は{time}です。",
+    "backAnnounce": "お届けしたのは{artist}で「{title}」でした。",
+    "intro": "続いては{artist}で「{title}」。",
+    "request": "{requester}さんからのリクエストです。",
+    "weather": "{place}の現在の天気は{weather}、気温は{temp}度です。",
+    "news": "{source}から、ニュースのヘッドラインです。",
+    "showStart": "{show}、お相手は{dj}です。",
+    "talkDisclaimer": "{show}はエンターテインメント番組です。電話をかけてくるリスナーとカウンセラーは架空の人物で、番組の内容は専門的な助言ではありません。",
+    "aiBlock": "{station}です。ここからは{genre}。すべてAIが作詞・作曲・演奏した曲です。"
+  },
+  "news": [
+    {
+      "name": "NHKニュース",
+      "url": "https://www3.nhk.or.jp/rss/news/cat0.xml"
+    }
+  ],
+  "voicePool": {
+    "kokoro": [
+      "jm_kumo",
+      "jf_gongitsune",
+      "jf_nezumi",
+      "jf_tebukuro"
+    ],
+    "piper": []
+  }
+}
