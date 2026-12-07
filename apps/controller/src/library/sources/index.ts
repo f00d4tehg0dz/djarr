@@ -62,3 +62,11 @@ export function playablePath(path: string, sources: MusicSource[]): string {
   if (!source) throw new Error(`${m[1]} is not configured any more`);
   return source.streamUrl(m[2]!);
 }
+
+/** Cover art URL for a media-server track, or null for local files and servers without one. */
+export function coverUrlFor(path: string, sources: MusicSource[]): string | null {
+  const m = path.match(/^(navidrome|jellyfin|plex):(.+)$/);
+  if (!m) return null;
+  const source = sources.find((s) => s.name === m[1]);
+  return source?.coverUrl ? source.coverUrl(m[2]!) : null;
+}

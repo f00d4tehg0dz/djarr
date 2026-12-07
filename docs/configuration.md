@@ -65,7 +65,7 @@ These only matter the first time. After that change them in the console.
 | `STATION_AUDIO_PATH` | `./station-audio` | Folder with `jingles/` and `beds/` |
 | `ICECAST_ADMIN_PASSWORD` | `ADMIN_PASSWORD` | Icecast's own admin |
 | `ICECAST_MAX_CLIENTS` | `200` | Max listeners |
-| `ICECAST_MAX_SOURCES` | `4` | Keep at 4 or more if you run all three channels |
+| `ICECAST_MAX_SOURCES` | `10` | One per stream: main, talk, AI and up to six extra stations. 10 covers everything |
 | `TALK_ENABLED` | `true` | Whether playout serves the talk stream |
 | `AI_ENABLED` | `true` | Whether playout serves the AI music stream |
 | `DJARR_VERSION` | `latest` | Image tag to run |

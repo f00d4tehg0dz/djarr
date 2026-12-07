@@ -40,7 +40,13 @@ const Env = z.object({
     .transform((v) => v !== "false"),
 });
 
-export type Config = z.infer<typeof Env> & { streamUrl: string; talkStreamUrl: string; aiStreamUrl: string };
+export type Config = z.infer<typeof Env> & {
+  streamUrl: string;
+  talkStreamUrl: string;
+  aiStreamUrl: string;
+  /** Stream URL of an extra music station (mount station-N). */
+  stationStreamUrl: (slot: number) => string;
+};
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = Env.safeParse(env);
@@ -53,5 +59,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // The talk stream sits next to the music stream: same host and path, different mount.
   const talkStreamUrl = streamUrl.replace(new RegExp(`/${c.STREAM_MOUNT}$`), `/${c.TALK_MOUNT}`);
   const aiStreamUrl = streamUrl.replace(new RegExp(`/${c.STREAM_MOUNT}$`), `/${c.AI_MOUNT}`);
-  return { ...c, streamUrl, talkStreamUrl, aiStreamUrl };
+  const stationStreamUrl = (slot: number) => streamUrl.replace(new RegExp(`/${c.STREAM_MOUNT}$`), `/station-${slot}`);
+  return { ...c, streamUrl, talkStreamUrl, aiStreamUrl, stationStreamUrl };
 }

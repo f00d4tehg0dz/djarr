@@ -13,6 +13,7 @@ import { ImagingSection, NewsSection, ShowsSection } from "../components/radio";
 import { TalkSection } from "../components/talk";
 import { AiMusicSection } from "../components/aimusic";
 import { BackupSection } from "../components/backup";
+import { StationsSection } from "../components/stations";
 
 const TABS = [
   { id: "station", title: "Station", body: StationSection },
@@ -22,6 +23,7 @@ const TABS = [
   { id: "shows", title: "Shows", body: ShowsSection },
   { id: "news", title: "News", body: NewsSection },
   { id: "imaging", title: "Jingles", body: ImagingSection },
+  { id: "stations", title: "Stations", body: StationsSection },
   { id: "talk", title: "Talk channel", body: TalkSection },
   { id: "ai", title: "AI music", body: AiMusicSection },
   { id: "music", title: "Music", body: MusicSection },

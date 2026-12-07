@@ -45,6 +45,12 @@ code { font-size: .85em; word-break: break-all; }
 
 
 
+/* Toggle chips (decades, genre suggestions) */
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
+.chip { border-radius: 99px; padding: .3rem .8rem; font-size: .85rem; }
+.chip.on { background: var(--accent); color: var(--accent-ink); }
+.chip .muted { margin-left: .3rem; font-size: .75rem; }
+
 /* ---- Listener player ------------------------------------------------- */
 .stage { position: relative; min-height: 100vh; overflow-x: hidden; }
 .stage .glow {
@@ -139,11 +145,62 @@ code { font-size: .85em; word-break: break-all; }
 .stage ol.history li:last-child { border-bottom: 0; }
 .stage ol.history li::before { content: counter(h); color: var(--muted); min-width: 1.2rem; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Album art on the disc and behind the page */
+.disc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.disc.has-art::before { content: ""; position: absolute; left: 50%; top: 50%; width: 15%; height: 15%; translate: -50% -50%; border-radius: 50%; background: var(--bg); z-index: 1; box-shadow: 0 0 0 3px rgb(0 0 0 / .25); }
+.backdrop { position: fixed; inset: -10vmax; width: calc(100% + 20vmax); height: calc(100% + 20vmax); object-fit: cover; z-index: -1; filter: blur(60px) saturate(1.4); opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+.backdrop.on { opacity: .28; }
+.album { font-size: .9rem; margin-top: .15rem; }
+
+/* Station dial */
+.dial { display: flex; gap: .6rem; margin-top: 1.2rem; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .4rem; scrollbar-width: thin; }
+.dial-item {
+  flex: 0 0 auto; width: 14rem; display: flex; align-items: center; gap: .7rem; text-align: left; scroll-snap-align: start;
+  padding: .55rem .7rem .55rem .55rem; border-radius: 1rem; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 80%, transparent); backdrop-filter: blur(10px); color: inherit;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.dial-item:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.dial-item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.dial-art { width: 2.8rem; height: 2.8rem; border-radius: .6rem; object-fit: cover; flex: 0 0 auto; }
+.cover-fallback { display: grid; place-items: center; color: #fff; font-weight: 750; font-size: .85rem; }
+.dial-text { display: flex; flex-direction: column; min-width: 0; }
+.dial-name { font-weight: 700; display: flex; align-items: center; gap: .4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dial-sub { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Volume */
+.volume { display: flex; align-items: center; gap: .5rem; margin-top: 1rem; max-width: 16rem; }
+.volume button.icon { background: transparent; padding: .3rem; color: var(--muted); border-radius: 50%; display: grid; place-items: center; }
+.volume button.icon:hover { color: var(--fg, inherit); }
+.volume input[type="range"] {
+  flex: 1; appearance: none; -webkit-appearance: none; height: .35rem; border-radius: 99px; padding: 0; border: 0;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line) var(--fill));
+}
+.volume input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 1rem; height: 1rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.volume input[type="range"]::-moz-range-thumb { width: 1rem; height: 1rem; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+
+/* History with covers */
+.stage ol.history.with-art li { align-items: center; }
+.thumb { width: 2.6rem; height: 2.6rem; border-radius: .45rem; object-fit: cover; flex: 0 0 auto; font-size: .75rem; }
+.history-text { display: flex; flex-direction: column; min-width: 0; }
+.history-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The AI channel's monthly album */
+.album-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.album-grid { list-style: none; padding: 0; margin: .8rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .9rem; }
+.album-grid li { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.album-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .7rem; box-shadow: 0 6px 18px rgb(0 0 0 / .3); }
+.album-grid li.now img { outline: 2px solid var(--accent); outline-offset: 2px; }
+.album-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (max-width: 34rem) {
+  .volume { margin-inline: auto; }
+  .dial-item { width: 12rem; }
   .hero { flex-direction: column; text-align: center; padding: 1.4rem 1.1rem; }
   .hero-text .label { justify-content: center; }
   .deck { width: 12rem; height: 12rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stage .glow, .is-playing .disc, .play-button::after, .prompt, .bars i { animation: none !important; }
+  .backdrop { transition: none; }
 }

@@ -101,11 +101,41 @@ test("the talk and AI channels come on air when switched on", async ({ page, req
 
   // The player shows all three channels.
   await page.goto("/");
-  await page.getByRole("button", { name: "AI" }).click();
+  await page.getByRole("button", { name: /E2E FM AI/ }).click();
   await expect(page.getByText("Every song on this channel is written and performed by AI.")).toBeVisible();
   await expect(page.locator(".hero .title")).not.toHaveText("…");
   await page.getByRole("button", { name: "Lyrics" }).click();
   await expect(page.getByText(/We are golden/)).toBeVisible();
-  await page.getByRole("button", { name: "Talk" }).click();
+  await page.getByRole("button", { name: /E2E FM Talk/ }).click();
   await expect(page.getByText(/callers and guests are fictional/)).toBeVisible();
 });
+
+test("an extra music station streams its slice of the library", async ({ page, request, baseURL }) => {
+  const auth = { authorization: `Bearer ${ADMIN}` };
+  // The e2e library has no genres, so filter by artist.
+  const preview = await request.post("/api/admin/stations/preview", { headers: auth, data: { artists: ["Lumen", "Orchard"] } });
+  expect((await preview.json()).count).toBe(2);
+  const put = await request.put("/api/admin/settings", {
+    headers: auth,
+    data: { stations: [{ slot: 1, name: "Lumen & Orchard", description: "Just two bands", artists: ["Lumen", "Orchard"] }] },
+  });
+  expect(put.ok()).toBe(true);
+
+  await expect.poll(async () => (await (await request.get("/api/stations/now-playing")).json()).items[0]?.onAir?.artist ?? null, { timeout: 60_000 })
+    .toMatch(/^(Lumen|Orchard)$/);
+  expect(isMp3(await streamBytes(request, baseURL!, "station-1"))).toBe(true);
+
+  // In the player: listed, tunes in on a tap, with a volume slider.
+  await page.goto("/");
+  const card = page.getByRole("button", { name: /Lumen & Orchard/ });
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByText("Just two bands")).toBeVisible();
+  await expect(page.locator(".hero .artist")).toHaveText(/^(Lumen|Orchard)$/);
+  await expect(page.getByRole("slider", { name: "Volume" })).toBeVisible();
+
+  // Switched off: the stream goes away.
+  await request.put("/api/admin/settings", { headers: auth, data: { stations: [] } });
+  await expect.poll(async () => (await fetch(`${baseURL}/stream/station-1`, { method: "HEAD" })).status, { timeout: 30_000 }).not.toBe(200);
+});
+

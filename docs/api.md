@@ -158,6 +158,16 @@ Status goes `pending` → `matched` → `queued` → `played`, or ends at `unmat
 }
 ```
 
+### Stations and album art
+
+| Route | Returns |
+| --- | --- |
+| `GET /api/stations/now-playing` | `{ items: [{ slot, onAir }] }` for the extra music stations |
+| `GET /api/stations/:slot/history?limit=20` | Recently played on that station |
+| `GET /api/art/:trackId` | Album art for a library song (JPEG/PNG/WebP), or 404 when there isn't any |
+
+`GET /api/station` lists the stations that are on as `stations: [{ slot, name, description, streamUrl }]`. History items and `onAir` carry `trackId` and `album` for library songs.
+
 ## Streams
 
 | Route | What |
@@ -165,6 +175,7 @@ Status goes `pending` → `matched` → `queued` → `played`, or ends at `unmat
 | `GET /stream/radio` | The music channel, MP3 |
 | `GET /stream/talk` | The talk channel, MP3 |
 | `GET /stream/ai` | The AI music channel, MP3 |
+| `GET /stream/station-N` | Extra music station N (1 to 6), MP3 |
 | `GET /listen.m3u` | Playlist file for VLC, foobar2000, car stereos. Includes the key on private stations. |
 
 On a private station add `?key=...` to stream URLs.

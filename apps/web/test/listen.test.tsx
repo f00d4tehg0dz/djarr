@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Listen } from "../src/pages/Listen";
@@ -21,9 +21,10 @@ describe("listener player", () => {
     radio();
     render(<Listen />);
     expect(await screen.findByText("Blue Monday")).toBeInTheDocument();
-    expect(screen.getByText("Earlier Song · Someone")).toBeInTheDocument();
-    // No channel switch when there is only music.
-    expect(screen.queryByRole("navigation", { name: "Channel" })).not.toBeInTheDocument();
+    expect(screen.getByText("Earlier Song")).toBeInTheDocument();
+    expect(screen.getByText("Someone")).toBeInTheDocument();
+    // No station list when there is only the main station.
+    expect(screen.queryByRole("navigation", { name: "Stations" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Tune in/ }));
     expect(played[0]).toMatch(/^http:\/\/radio\.test\/stream\/radio\?t=\d+$/);
     expect(await screen.findByRole("button", { name: /Stop/ })).toBeInTheDocument();
@@ -114,7 +115,7 @@ describe("listener player", () => {
         },
         "GET /api/ai/schedule": {
           timezone: "UTC",
-          playlist: null,
+          playlist: { label: "December 2026", songs: [{ id: 7, title: "Golden Hour", genre: "pop", cover: "/api/ai/songs/7/cover.png" }, { id: 8, title: "Night Drive", genre: "hip-hop", cover: "/api/ai/songs/8/cover.png" }] },
           blocks: [
             { genre: "pop", start: "2026-12-07T14:00:00Z", end: "2026-12-07T15:00:00Z" },
             { genre: "hip-hop", start: "2026-12-07T15:00:00Z", end: "2026-12-07T16:00:00Z" },
@@ -125,10 +126,14 @@ describe("listener player", () => {
     render(<Listen />);
     await screen.findByText("Blue Monday");
     await userEvent.click(screen.getByRole("button", { name: /Tune in/ }));
-    await userEvent.click(screen.getByRole("button", { name: "AI" }));
-    expect(await screen.findByText("Golden Hour")).toBeInTheDocument();
-    expect(screen.getByText(/December 2026/)).toBeInTheDocument();
-    expect(screen.getByText(/hip-hop/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Test FM AI/ }));
+    await waitFor(() => expect(document.querySelector(".hero .title")).toHaveTextContent("Golden Hour"));
+    expect(screen.getAllByText(/December 2026/).length).toBeGreaterThan(0);
+    // This month's playlist, shown as an album.
+    expect(await screen.findByText("This month's album")).toBeInTheDocument();
+    expect(screen.getByText("Night Drive")).toBeInTheDocument();
+    expect(screen.getByText(/2 songs/)).toBeInTheDocument();
+    expect(screen.getAllByText(/hip-hop/).length).toBeGreaterThan(0);
     expect(screen.getByText("Every song on this channel is written and performed by AI.")).toBeInTheDocument();
     // Switching while playing moves to the AI stream.
     expect(played.at(-1)).toMatch(/\/stream\/ai\?t=/);
@@ -136,7 +141,7 @@ describe("listener player", () => {
     expect(screen.getByText(/Neon on the water/)).toBeInTheDocument();
     // A new song arrives live.
     act(() => FakeEventSource.last!.emit("ai-on-air", onAir("Second Song", { show: "hip-hop", trackId: null })));
-    expect(await screen.findByText("Second Song")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(".hero .title")).toHaveTextContent("Second Song"));
   });
 
   it("shows the talk channel's episode and the disclaimer", async () => {
@@ -150,11 +155,58 @@ describe("listener player", () => {
     );
     render(<Listen />);
     await screen.findByText("Blue Monday");
-    expect(screen.queryByRole("button", { name: "AI" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Talk" }));
-    expect(await screen.findByText("Talk It Out: Mixed Signals")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Test FM AI/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Test FM Talk/ }));
+    expect((await screen.findAllByText("Talk It Out: Mixed Signals")).length).toBeGreaterThan(0);
     expect(screen.getByText("Call: Sam")).toBeInTheDocument();
     expect(screen.getByText(/Remy & June/)).toBeInTheDocument();
     expect(screen.getByText(/callers and guests are fictional/)).toBeInTheDocument();
+  });
+
+  it("has a volume slider and mute that stick between visits", async () => {
+    browserStubs();
+    radio();
+    const { unmount } = render(<Listen />);
+    await screen.findByText("Blue Monday");
+    const slider = screen.getByRole("slider", { name: "Volume" }) as HTMLInputElement;
+    expect(slider.value).toBe("0.8");
+    fireEvent.change(slider, { target: { value: "0.3" } });
+    await waitFor(() => expect(localStorage.getItem("djarr_volume")).toBe("0.3"));
+    await userEvent.click(screen.getByRole("button", { name: "Mute" }));
+    expect(localStorage.getItem("djarr_muted")).toBe("1");
+    expect((document.querySelector("audio") as HTMLAudioElement).muted).toBe(true);
+    unmount();
+    render(<Listen />);
+    await screen.findByText("Blue Monday");
+    expect((screen.getByRole("slider", { name: "Volume" }) as HTMLInputElement).value).toBe("0");
+    await userEvent.click(screen.getByRole("button", { name: "Unmute" }));
+    expect((screen.getByRole("slider", { name: "Volume" }) as HTMLInputElement).value).toBe("0.3");
+  });
+
+  it("lists extra stations, tunes to one, and shows album art", async () => {
+    const { played } = browserStubs();
+    radio(
+      { stations: [{ slot: 2, name: "Jazz Lounge", description: "Late-night jazz", streamUrl: "http://radio.test/stream/station-2" }] },
+      {
+        "GET /api/now-playing": { onAir: onAir("Blue Monday", { artist: "The Band", host: "Nova", trackId: 41, album: "Power" }) },
+        "GET /api/stations/now-playing": { items: [{ slot: 2, onAir: onAir("So What", { artist: "Miles Davis", trackId: 9, album: "Kind of Blue" }) }] },
+        "GET /api/stations/2/history": { items: [{ kind: "track", title: "Take Five", artist: "Dave Brubeck", script: null, started_at: "2026-12-07 10:00:00", trackId: 10 }] },
+      },
+    );
+    render(<Listen />);
+    await screen.findByText("Power");
+    expect(document.querySelector(".disc img")!.getAttribute("src")).toBe("/api/art/41");
+    const dial = screen.getByRole("navigation", { name: "Stations" });
+    expect(dial).toHaveTextContent("Jazz Lounge");
+    expect(dial).toHaveTextContent("So What · Miles Davis");
+    await userEvent.click(screen.getByRole("button", { name: /^Jazz Lounge/ }));
+    expect(played.at(-1)).toMatch(/\/stream\/station-2\?t=/);
+    expect(await screen.findByText("Take Five")).toBeInTheDocument();
+    expect(screen.getByText("Late-night jazz")).toBeInTheDocument();
+    expect(document.querySelector(".disc img")!.getAttribute("src")).toBe("/api/art/9");
+    expect(localStorage.getItem("djarr_channel")).toBe("station-2");
+    // A live update on the station.
+    act(() => FakeEventSource.last!.emit("station-on-air", { ...onAir("Blue in Green", { artist: "Miles Davis", trackId: 11 }), slot: 2 }));
+    await waitFor(() => expect(document.querySelector(".hero .title")).toHaveTextContent("Blue in Green"));
   });
 });

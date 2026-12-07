@@ -61,4 +61,8 @@ export class JellyfinSource implements MusicSource {
   streamUrl(id: string): string {
     return `${trim(this.cfg.url)}/Audio/${encodeURIComponent(id)}/stream?static=true&api_key=${encodeURIComponent(this.cfg.apiKey)}`;
   }
+
+  coverUrl(id: string): string {
+    return `${trim(this.cfg.url)}/Items/${encodeURIComponent(id)}/Images/Primary?maxWidth=600&api_key=${encodeURIComponent(this.cfg.apiKey)}`;
+  }
 }

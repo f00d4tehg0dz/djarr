@@ -78,4 +78,8 @@ export class SubsonicSource implements MusicSource {
   streamUrl(id: string): string {
     return `${trim(this.cfg.url)}/rest/stream?${this.auth()}&id=${encodeURIComponent(id)}`;
   }
+
+  coverUrl(id: string): string {
+    return `${trim(this.cfg.url)}/rest/getCoverArt?${this.auth()}&id=${encodeURIComponent(id)}&size=600`;
+  }
 }

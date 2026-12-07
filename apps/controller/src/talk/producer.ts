@@ -138,6 +138,7 @@ export class EpisodeProducer {
     const s = this.deps.settings.get();
     const pack = languagePack(s.station.language);
     const dir = join(this.deps.dir, id);
+    let stage = "the brain";
     try {
       const brain = this.deps.brain();
       if (!brain) throw new Error("The talk channel needs a brain (a language model). Set one up under Brain.");
@@ -184,6 +185,7 @@ export class EpisodeProducer {
 
       // 3. Voice it.
       repo.update(id, { status: "rendering" });
+      stage = "the voice service";
       await mkdir(dir, { recursive: true });
       const talk: Extract<ManifestItem, { kind: "talk" }>[] = [];
       let lineNo = 0;
@@ -225,8 +227,9 @@ export class EpisodeProducer {
       repo.update(id, { status: "ready", progress: null, manifest });
       log.info(`Talk: "${show.title}: ${plan.title}" is ready (${Math.round(talkSeconds / 60)} min of talk, ${songs} songs).`);
     } catch (err) {
-      repo.update(id, { status: "failed", progress: null, error: (err as Error).message });
-      log.warn(`Talk: episode of "${show.title}" failed: ${(err as Error).message}`);
+      const why = describeError(err, stage);
+      repo.update(id, { status: "failed", progress: null, error: why });
+      log.warn(`Talk: episode of "${show.title}" failed: ${why}`);
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
@@ -252,4 +255,22 @@ export class EpisodeProducer {
     const topics = (Array.isArray(r.topics) ? r.topics : []).map((t) => sanitizeScript(String(t), 40)).filter(Boolean).slice(0, show.segments);
     return topics.length ? { title, callers: [], topics } : null;
   }
+}
+
+/**
+ * Node's fetch says only "fetch failed"; the reason (refused, unknown host,
+ * timed out) is on err.cause. Name the service so the fix is obvious.
+ */
+export function describeError(err: unknown, service: string): string {
+  const e = err as Error & { cause?: { code?: string; message?: string; hostname?: string; address?: string; port?: number } };
+  if (e?.message !== "fetch failed") return e?.message ?? String(err);
+  const c = e.cause ?? {};
+  const where = c.hostname ?? (c.address ? `${c.address}${c.port ? `:${c.port}` : ""}` : "");
+  const reason =
+    c.code === "ECONNREFUSED" ? "connection refused"
+    : c.code === "ENOTFOUND" || c.code === "EAI_AGAIN" ? "unknown host name"
+    : c.code === "UND_ERR_CONNECT_TIMEOUT" || c.code === "ETIMEDOUT" ? "timed out connecting"
+    : c.code === "UND_ERR_HEADERS_TIMEOUT" ? "no answer for five minutes"
+    : c.code ?? c.message ?? "network error";
+  return `Couldn't reach ${service}${where ? ` at ${where}` : ""}: ${reason}. Check its address in the console.`;
 }

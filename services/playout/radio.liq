@@ -178,6 +178,53 @@ if env("AI_ENABLED", "true") == "true" then
   )
 end
 
+# Extra music stations: library songs picked by the controller, one mount
+# each (station-1 ... station-6). Every slot exists from the start but its
+# output only runs once the controller switches the station on, so unused
+# slots cost nothing and don't take an Icecast source.
+def station_slot(n) =
+  q = request.queue(id="station_#{n}")
+  src = metadata.map(fun (_) -> [("djarr_channel", "station-#{n}")], q)
+  src.on_track(synchronous=false, fun (m) -> report(m))
+  src = amplify(1., override="liq_amplify", src)
+  src = crossfade(duration=crossfade_seconds, src)
+  src = if use_autocue then mksafe(src) else normalize(mksafe(src)) end
+  station_out = output.icecast(
+    %mp3(bitrate=bitrate),
+    host=icecast_host,
+    port=icecast_port,
+    password=icecast_password,
+    mount="station-#{n}",
+    name="#{station_name} #{n}",
+    description="A djarr music station",
+    start=false,
+    fallible=false,
+    src
+  )
+  base = "/station/#{n}"
+  harbor.http.register(port=harbor_port, method="POST", "#{base}/queue", fun (req, res) -> begin
+    uri = string.trim(req.body())
+    if uri == "" then
+      res.status_code(400)
+      res.json({error="empty uri"})
+    else
+      q.push.uri(uri)
+      res.json({queued=true, length=q.length()})
+    end
+  end)
+  harbor.http.register(port=harbor_port, method="GET", "#{base}/state", fun (_, res) -> res.json({on=station_out.is_started(), length=q.length()}))
+  harbor.http.register(port=harbor_port, method="POST", "#{base}/start", fun (_, res) -> begin
+    station_out.start()
+    res.json({on=true})
+  end)
+  harbor.http.register(port=harbor_port, method="POST", "#{base}/stop", fun (_, res) -> begin
+    station_out.stop()
+    q.set_queue([])
+    res.json({on=false})
+  end)
+end
+list.iter(station_slot, [1, 2, 3, 4, 5, 6])
+
 output.icecast(
   %mp3(bitrate=bitrate),
   host=icecast_host,

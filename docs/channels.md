@@ -1,12 +1,13 @@
 # Channels
 
-djarr can run up to three streams at once. They all come out of the same Icecast and show up as tabs in the web player and the app.
+djarr can run several streams at once. They all come out of the same Icecast and show up in the station list at the top of the web player.
 
 | Channel | Stream | What plays |
 | --- | --- | --- |
 | Music | `/stream/radio` | Your library with the DJ between songs. Always on. |
 | Talk | `/stream/talk` | AI-made talk shows on a weekly schedule |
 | AI music | `/stream/ai` | Songs written and rendered by AI, in genre blocks |
+| Stations | `/stream/station-1` … `station-6` | Music-only streams from your library, filtered by genre, artist or decade |
 
 ## Music
 
@@ -102,3 +103,20 @@ This builds ACE-Step from source at a pinned release and downloads its models (s
 | 12 GB or more | `ACESTEP_LM_MODEL=acestep-5Hz-lm-1.7B` for better songs |
 
 On something like a 3090 a full month (60 songs) renders in one night with lots of room. The engine can also live on a different machine: set its URL in the console (or `AI_MUSIC_URL`).
+
+## Stations
+
+![Stations settings](assets/screenshots/admin-stations.png)
+
+Extra music-only streams, set up in **Admin → Stations**. Each one picks from your library by genre, artist and/or decade, so you can have a jazz station next to the main one, or an 80s one, or one that's just a single artist. There's no DJ talk on these, it's just music with crossfades and loudness matching.
+
+- Up to six. Each sits on a fixed slot (`/stream/station-1` to `/stream/station-6`), so links keep working if you rename it.
+- The editor tells you how many songs match while you type. Under 20 or so and you'll hear repeats.
+- Genres match loosely: `house` also catches `Deep House`. Empty filters mean anything goes.
+- A slot only streams while its station is switched on, so unused ones cost nothing.
+- Icecast needs one source per stream. `ICECAST_MAX_SOURCES=10` covers the main station, talk, AI and six stations.
+
+## Album art
+
+The player shows the real cover for whatever's playing. It looks in the song file first, then for a `cover.jpg` / `folder.jpg` next to it, then asks Navidrome, Jellyfin or Plex, and if all that comes up empty it looks the album up on MusicBrainz and grabs the front cover from the Cover Art Archive. You can turn the online lookup off under **Admin → Stations**. Covers are cached in `data/art`, and misses are remembered for a week.
+

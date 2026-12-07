@@ -28,6 +28,8 @@ import { internalRoutes } from "./routes/internal.js";
 import { publicRoutes } from "./routes/public.js";
 import { SettingsStore, type SettingsPatch } from "./settings.js";
 import { OnAirLog } from "./station.js";
+import { AlbumArt } from "./library/art.js";
+import { StationsLoop } from "./stations/loop.js";
 import { VoiceClient } from "./voice.js";
 
 export interface App {
@@ -48,6 +50,8 @@ export interface App {
   producer: EpisodeProducer;
   aiMusic: AiMusicChannel;
   aiSongs: AiMusicRepo;
+  stations: StationsLoop;
+  art: AlbumArt;
   billing: Billing;
   backups: AutoBackup;
   /** Restart the controller (after a restore). Docker brings it back up. */
@@ -131,8 +135,12 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   });
   onAir.ai = { channel: aiMusic, repo: aiSongs };
 
+  // Extra music stations: library songs by genre, artist or decade, one mount each.
+  const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl });
+  const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
+
   const app: App = {
-    config, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, aiSongs,
+    config, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, aiSongs, stations, art,
     billing: selfHostedBilling,
     backups: new AutoBackup(db, join(config.DATA_DIR, "backups"), server.log),
     restart:
@@ -164,6 +172,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     dj?.stop();
     talk.stop();
     aiMusic.stop();
+    stations.stop();
     app.backups.stop();
     db.close();
   });
