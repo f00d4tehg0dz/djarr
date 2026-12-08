@@ -17,6 +17,7 @@ async function station(models: string[], voiceUp = true) {
     if (u.pathname === "/api/tags") return Response.json({ models: models.map((name) => ({ name })) });
     if (u.pathname === "/health" && u.port === "8020" && !voiceUp) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     if (u.pathname === "/health") return Response.json({ ok: true });
+    if (u.pathname === "/status-json.xsl") return Response.json({ icestats: { source: { listenurl: "http://localhost:8000/radio" } } });
     return Response.json({ length: 0 });
   }) as typeof fetch;
   const config = loadConfig({ ADMIN_PASSWORD: "pw", DATA_DIR: dir, CLIPS_DIR: join(dir, "c"), MUSIC_DIR: join(dir, "m"), LOG_LEVEL: "silent", DJ_ENABLED: "false" });
@@ -45,5 +46,15 @@ describe("system check", () => {
     expect(items.find((i) => i.id === "brain")!.level).toBe("ok");
     expect(items.find((i) => i.id === "voice")).toMatchObject({ level: "bad", detail: expect.stringContaining("ECONNREFUSED") });
     expect(items.find((i) => i.id === "playout")!.level).toBe("ok");
+    expect(items.find((i) => i.id === "streams")!.level).toBe("ok");
+  });
+
+  it("names a station whose stream isn't live and points at ICECAST_MAX_SOURCES", async () => {
+    const { app, server } = await station(["qwen3:4b"]);
+    app.settings.update({ stations: [{ slot: 1, name: "Rock Hits" }] });
+    const streams = (await get(server)).find((i) => i.id === "streams")!;
+    expect(streams.level).toBe("bad");
+    expect(streams.detail).toContain("“Rock Hits” (/stream/station-1)");
+    expect(streams.fix).toContain("ICECAST_MAX_SOURCES");
   });
 });

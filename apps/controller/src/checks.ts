@@ -115,6 +115,37 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
       : { id: "aimusic", name: "AI music engine", level: "bad", detail: `Can't reach the engine at ${host(s.aiMusic.engine.url)}.`, fix: "Start it (compose profile aimusic or aimusic-intel) and check its logs; the first start downloads several GB of models." };
   };
 
-  const [b, v, p, m] = await Promise.all([brain(), voice(), playout(), music()]);
-  return [b, v, ...p, library(), talk(), m];
+  /** Which streams Icecast is actually serving, against the ones that should be on. */
+  const streams = async (): Promise<Check> => {
+    const name = "Streams";
+    const r = await reach(fetchImpl, `${config.ICECAST_URL.replace(/\/$/, "")}/status-json.xsl`);
+    if (!r.ok) return { id: "streams", name, level: "warn", detail: `Couldn't read Icecast's status at ${host(config.ICECAST_URL)}${r.error ? ` (${r.error})` : ""}.` };
+    let live = new Set<string>();
+    try {
+      const src = (JSON.parse(r.body) as { icestats?: { source?: { listenurl?: string } | { listenurl?: string }[] } }).icestats?.source;
+      const list = Array.isArray(src) ? src : src ? [src] : [];
+      live = new Set(list.map((x) => (x.listenurl ?? "").split("/").pop() ?? "").filter(Boolean));
+    } catch {
+      // Unreadable: treat as nothing live.
+    }
+    const want: { mount: string; label: string }[] = [{ mount: config.STREAM_MOUNT, label: "the main station" }];
+    if (s.talk.enabled) want.push({ mount: config.TALK_MOUNT, label: "talk" });
+    if (s.aiMusic.enabled) want.push({ mount: config.AI_MOUNT, label: "AI music" });
+    for (const st of s.stations.filter((x) => x.enabled)) want.push({ mount: `station-${st.slot}`, label: `“${st.name}”` });
+    const missing = want.filter((w) => !live.has(w.mount));
+    if (!missing.length) return { id: "streams", name, level: "ok", detail: `All ${want.length} stream${want.length === 1 ? " is" : "s are"} live.` };
+    const stationMissing = missing.some((m) => m.mount.startsWith("station-"));
+    return {
+      id: "streams",
+      name,
+      level: "bad",
+      detail: `Not live: ${missing.map((m) => `${m.label} (/stream/${m.mount})`).join(", ")}. ${live.size} stream${live.size === 1 ? " is" : "s are"} live.`,
+      fix:
+        `Icecast takes ${want.length} streams here, so ICECAST_MAX_SOURCES on the icecast container must be at least ${want.length} (10 covers everything). ` +
+        (stationMissing ? "A station also stays off when none of your songs match its genres, artists or decades: check the song count under Stations." : "Check playout's log."),
+    };
+  };
+
+  const [b, v, p, m, st] = await Promise.all([brain(), voice(), playout(), music(), streams()]);
+  return [b, v, ...p, st, library(), talk(), m];
 }

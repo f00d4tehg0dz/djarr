@@ -24,11 +24,23 @@ describe("hits scoring", () => {
       { id: 5, title: "Interlude", artist: "Band", album: "Album One" },
     ];
     const s = localScores(rows);
+    // Big Song made the best-of, so it's a hit on its original album too.
     expect(s.get(1)!).toBeGreaterThanOrEqual(HIT_THRESHOLD);
-    expect(s.get(2)!).toBe(1);
+    expect(s.get(2)!).toBeCloseTo(0.85, 2);
     expect(s.get(3)!).toBeLessThan(HIT_THRESHOLD);
     expect(s.get(4)!).toBeLessThan(0.1);
     expect(s.get(5)!).toBeLessThan(0.1);
+  });
+
+  it("doesn't call a song a hit just because a deluxe edition repeats it", () => {
+    const s = localScores([
+      { id: 1, title: "Song", artist: "Band", album: "Album" },
+      { id: 2, title: "Song", artist: "Band", album: "Album (Deluxe Edition)" },
+      { id: 3, title: "Other", artist: "Band", album: "Live and Loud" },
+      { id: 4, title: "Other", artist: "Band", album: "Collection" },
+    ]);
+    expect(s.get(1)!).toBeLessThan(HIT_THRESHOLD);
+    expect(s.get(4)!).toBeLessThan(HIT_THRESHOLD);
   });
 
   it("ranks by an artist's most-played songs", () => {
@@ -69,6 +81,7 @@ describe("hits lookups", () => {
     const fetchImpl = (async (url: string) => {
       const u = new URL(String(url));
       calls.push(u.host + u.pathname);
+      if (u.host === "musicbrainz.org" && calls.filter((c) => c.startsWith("musicbrainz")).length === 1) return new Response("slow down", { status: 503 });
       if (u.host === "musicbrainz.org") return Response.json({ artists: [{ id: "mbid-1", name: "Papa Roach", score: 100 }] });
       if (u.pathname.startsWith("/1/popularity/top-recordings-for-artist/mbid-1"))
         return Response.json([
@@ -91,11 +104,12 @@ describe("hits lookups", () => {
     expect(hit("Last Resort")).toBe(1);
     expect(hit("Scars")).toBeGreaterThan(HIT_THRESHOLD);
     expect(hit("Dead Cell")).toBeLessThan(HIT_THRESHOLD);
-    expect(calls).toEqual(["musicbrainz.org/ws/2/artist/", "api.listenbrainz.org/1/popularity/top-recordings-for-artist/mbid-1"]);
+    // The first MusicBrainz call was rate limited (503) and retried.
+    expect(calls).toEqual(["musicbrainz.org/ws/2/artist/", "musicbrainz.org/ws/2/artist/", "api.listenbrainz.org/1/popularity/top-recordings-for-artist/mbid-1"]);
 
     // Cached: a second run makes no lookups.
     await app.hits.refresh();
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     const status = (await server.inject({ url: "/api/admin/hits", headers: { authorization: "Bearer pw" } })).json();
     expect(status).toMatchObject({ artists: 1, checked: 1, found: 1, hits: 2 });
   });
