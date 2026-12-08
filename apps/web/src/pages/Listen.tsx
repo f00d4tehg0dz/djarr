@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Tuner } from "../components/tuner";
 import { api, HttpError, type HistoryItem, type OnAir, type Station } from "../api";
 import { strings, type Strings } from "../i18n";
 
@@ -240,22 +241,19 @@ export function Listen() {
         </header>
 
         {dial.length > 1 && (
-          <nav className="dial" aria-label={t.stations}>
-            {dial.map((d) => {
+          <Tuner
+            stations={dial.map((d) => {
               const item = nowFor(d.id);
-              const thumb = artFor(item);
-              const active = d.id === channel;
-              return (
-                <button key={d.id} className={`dial-item${active ? " active" : ""}`} onClick={() => switchChannel(d.id)} aria-pressed={active}>
-                  <Cover src={thumb} name={d.name} className="dial-art" />
-                  <span className="dial-text">
-                    <span className="dial-name">{d.name}{active && playing && <Bars />}</span>
-                    <span className="dial-sub">{item?.title ? (item.artist ? `${item.title} · ${item.artist}` : item.title) : d.sub}</span>
-                  </span>
-                </button>
-              );
+              return { id: d.id, name: d.name, sub: item?.title ? (item.artist ? `${item.title} · ${item.artist}` : item.title) : d.sub, thumb: artFor(item) };
             })}
-          </nav>
+            active={channel}
+            playing={playing}
+            label={t.stations}
+            prevLabel={t.prevStation}
+            nextLabel={t.nextStation}
+            tuningLabel={t.tuning}
+            onTune={switchChannel}
+          />
         )}
 
         <section className="hero">

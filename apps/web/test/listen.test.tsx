@@ -199,7 +199,7 @@ describe("listener player", () => {
     expect(document.querySelector(".disc img")!.getAttribute("src")).toBe("/api/art/41");
     const dial = screen.getByRole("navigation", { name: "Stations" });
     expect(dial).toHaveTextContent("Jazz Lounge");
-    expect(dial).toHaveTextContent("So What · Miles Davis");
+    expect(screen.getByRole("button", { name: /^Jazz Lounge, \d+\.\d FM, So What · Miles Davis$/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Jazz Lounge/ }));
     expect(played.at(-1)).toMatch(/\/stream\/station-2\?t=/);
     expect(await screen.findByText("Take Five")).toBeInTheDocument();

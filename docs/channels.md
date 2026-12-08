@@ -1,6 +1,10 @@
 # Channels
 
-djarr can run several streams at once. They all come out of the same Icecast and show up in the station list at the top of the web player.
+djarr can run several streams at once. They all come out of the same Icecast and show up on the tuning dial at the top of the web player.
+
+![The tuning dial](assets/screenshots/tuner.png)
+
+It's an old school radio dial. Hit the arrows to jump to the next or previous station, click a station's name to go straight there, or grab the scale and drag the needle across. Let go and it snaps to the closest station and starts playing. Arrow keys work too.
 
 | Channel | Stream | What plays |
 | --- | --- | --- |
