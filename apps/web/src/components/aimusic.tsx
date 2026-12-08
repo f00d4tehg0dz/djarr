@@ -82,7 +82,7 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
 
       <h2>Music engine</h2>
       <p className="muted" style={{ marginTop: 0 }}>
-        ACE-Step 1.5 (MIT licence). Start it with <code>docker compose --profile aimusic up -d</code> on a machine with an NVIDIA GPU, or point
+        ACE-Step 1.5 (MIT licence). Start it with <code>docker compose --profile aimusic up -d</code> on an NVIDIA GPU or <code>--profile aimusic-intel</code> on an Intel Arc, or point
         this at one elsewhere on your network.
       </p>
       <div className="grid2">
