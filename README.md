@@ -13,7 +13,7 @@ djarr plays your music library as a real radio station. One stream, everyone hea
 
 It can also run a few extra channels if you want them:
 
-- **Talk**: AI-written and voiced shows on a weekly schedule. The first one is a late-night call-in advice show with made-up callers.
+- **Talk**: AI-written and voiced shows on a weekly schedule. Pick from ten show templates (call-in advice, science chat, spooky stories, DIY help and more) or write your own.
 - **AI music**: songs written by the LLM and rendered on your GPU with ACE-Step, in genre blocks, with a fresh playlist every 30 days.
 - **Stations**: up to six extra music-only streams cut from your library by genre, artist or decade. A jazz station, an 80s station, whatever.
 
@@ -51,7 +51,8 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 - Public, unlisted or password protected stations, with a QR code to share
 - HTTPS via Let's Encrypt or Cloudflare Tunnel
 - TrueNAS SCALE app
-- Admin console, backups, and a full REST API
+- Admin console with a system check that tells you what's broken and how to fix it
+- Backups and a full REST API
 
 ## Docs
 

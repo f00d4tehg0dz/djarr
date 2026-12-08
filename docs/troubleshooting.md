@@ -6,6 +6,25 @@ First stop is always the logs:
 docker compose logs -f controller playout
 ```
 
+## Start with the system check
+
+![System check](assets/screenshots/system-check.png)
+
+The top of the console runs a quick check on every part of the station (brain and its model, voice, playout, whether playout is reporting songs, library, talk, music engine) and says what to fix. Hit **Details** to see everything, **Check again** after a change.
+
+## The player shows nothing playing and no album art
+
+Playout tells the controller about every song. If the player is blank, that report isn't landing. Run `docker logs <playout container> | grep -i controller`:
+
+- "controller rejected the on-air report: INTERNAL_TOKEN differs" means controller and playout have different `INTERNAL_TOKEN`s. Make them the same.
+- "could not reach controller" means `CONTROLLER_URL` on playout is wrong. It should be `http://controller:8080`.
+
+## Talk channel only plays music
+
+- Check the episode list under **Talk channel**. If the latest says failed, the reason is right there (usually the brain: wrong URL or the model isn't pulled).
+- If an episode is ready, **Air now** cuts in within a few seconds. Older versions waited for the queued songs to finish first, so update if it seems to take forever.
+- With "Enough to fill" a 90 minute show is mostly music. Pick "1 song per break" under the show for more talk.
+
 ## "unauthorized" pulling images
 
 The container images on GitHub's registry are private. See [truenas.md](truenas.md#unauthorized-when-pulling-images) for how to make them public or log in. Building locally with `docker compose up -d --build` skips the registry entirely.
