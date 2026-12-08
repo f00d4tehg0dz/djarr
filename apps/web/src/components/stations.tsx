@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MusicStation } from "../api";
-import { Area, Check, ListField, Text } from "./fields";
+import { Area, Check, ListField, Select, Text } from "./fields";
 import type { SectionProps } from "./sections";
 
 const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
@@ -17,7 +17,7 @@ export function StationsSection({ s, set, put, admin }: SectionProps) {
     const used = new Set(stations.map((x) => x.slot));
     const slot = [1, 2, 3, 4, 5, 6].find((n) => !used.has(n));
     if (!slot) return;
-    put("stations", [...stations, { slot, name: `Station ${slot}`, description: "", genres: [], artists: [], decades: [], enabled: true, ...preset }].sort((a, b) => a.slot - b.slot));
+    put("stations", [...stations, { slot, name: `Station ${slot}`, description: "", genres: [], artists: [], decades: [], hitsShare: null, enabled: true, ...preset }].sort((a, b) => a.slot - b.slot));
   }
 
   const suggestions = genres.filter((g) => !stations.some((x) => x.genres.map((y) => y.toLowerCase()).includes(g.genre))).slice(0, 8);
@@ -59,6 +59,18 @@ export function StationsSection({ s, set, put, admin }: SectionProps) {
           </div>
           <Preview admin={admin} st={st} />
           <div className="row">
+            <Select
+              label="Hits"
+              value={st.hitsShare === null ? "" : String(st.hitsShare)}
+              onChange={(v) => update(st.slot, { hitsShare: v === "" ? null : Number(v) })}
+              options={[
+                { value: "", label: `Same as the main station (${s.hits?.share ?? 75} in 100)` },
+                { value: "100", label: "Hits only" },
+                { value: "75", label: "Mostly hits" },
+                { value: "50", label: "Half and half" },
+                { value: "0", label: "Whole library, evenly" },
+              ]}
+            />
             <Check label="On air" value={st.enabled} onChange={(enabled) => update(st.slot, { enabled })} />
             <button type="button" style={{ flex: "0 0 auto" }} onClick={() => put("stations", stations.filter((x) => x.slot !== st.slot))}>
               Remove {st.name || "station"}

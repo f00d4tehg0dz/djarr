@@ -278,6 +278,8 @@ Episode status goes `queued` → `writing` → `rendering` → `ready`, or `fail
 | `POST /api/admin/ai/engine/trial` | Start a 15 second test song right now. `409` if one is already going |
 | `GET /api/admin/ai/engine/trial` | `{ state: idle\|running\|failed\|done, step?, error?, seconds? }` |
 | `GET /api/admin/ai/engine/trial.mp3` | The finished test song |
+| `GET /api/admin/hits` | Hits lookups: `{ artists, checked, found, hits, running, lastError, sample }` |
+| `POST /api/admin/hits/refresh` | Look up artists not checked in a month. Body `{ "force": true }` redoes all of them |
 | `GET /api/admin/checks` | The system check: `{ items: [{ id, name, level: ok\|warn\|bad\|off, detail, fix? }] }` |
 
 ### Backups

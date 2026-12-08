@@ -41,6 +41,7 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 ## What's in the box
 
 - AI DJ that talks between songs in 12 languages
+- Plays mostly the hits: each artist's best-known songs, not random album tracks
 - Requests in plain language, with a per-listener limit
 - Multiple DJs on a weekly show schedule
 - Hourly news headlines from RSS (off by default)

@@ -27,12 +27,14 @@ export interface MusicStation {
   genres: string[];
   artists: string[];
   decades: number[];
+  /** Hits per 100 songs; null = same as the main station. */
+  hitsShare: number | null;
   enabled: boolean;
 }
 
 export interface AiMusic {
   enabled: boolean;
-  engine: { url: string; apiKey: string; model: string; thinking: boolean; steps: number };
+  engine: { url: string; apiKey: string; model: string; thinking: boolean; steps: number; format: "flac" | "mp3" | "wav" };
   genres: string[];
   songsPerGenre: number;
   songSeconds: number;
@@ -52,6 +54,16 @@ export interface ShowPreset {
   blurb: string;
   mix: string;
   show: ShowTemplate;
+}
+
+export interface HitsStatus {
+  artists: number;
+  checked: number;
+  found: number;
+  hits: number;
+  running: boolean;
+  lastError: string | null;
+  sample: { title: string; artist: string; hit: number }[];
 }
 
 export interface SystemCheck {
@@ -211,6 +223,7 @@ export interface Settings {
   aiMusic: AiMusic;
   stations: MusicStation[];
   art: { online: boolean };
+  hits: { share: number; online: boolean; listenbrainzToken: string };
   setupComplete: boolean;
   [section: string]: unknown;
 }
@@ -303,6 +316,8 @@ export function adminApi(password: string) {
     aiRenderNow: (on: boolean) => a<{ renderNow: boolean }>("/api/admin/ai/render-now", { method: "POST", body: JSON.stringify({ on }) }),
     aiDeleteSong: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/songs/${id}`, { method: "DELETE" }),
     aiTestEngine: () => a<{ ok: boolean }>("/api/admin/ai/engine/test", { method: "POST" }),
+    hits: () => a<HitsStatus>("/api/admin/hits"),
+    hitsRefresh: (force: boolean) => a<{ started: boolean }>("/api/admin/hits/refresh", { method: "POST", body: JSON.stringify({ force }) }),
     checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
     aiTrialStart: () => a<{ ok: boolean }>("/api/admin/ai/engine/trial", { method: "POST" }),
     aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),

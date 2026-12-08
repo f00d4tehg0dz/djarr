@@ -325,7 +325,7 @@ export class AiMusicChannel {
           const bytes = await engine.download(state.file);
           const dir = join(this.deps.dir, String(p.id));
           await mkdir(dir, { recursive: true });
-          const file = join(dir, `${song.id}.mp3`);
+          const file = join(dir, `${song.id}.${s.engine.format}`);
           await writeFile(file, bytes);
           repo.update(song.id, { status: "ready", file, duration: state.seconds ?? s.songSeconds, error: null });
           log.info(`AI music: rendered "${song.title}" (${song.genre}).`);

@@ -38,6 +38,11 @@ export const AiMusicSettings = z.object({
       thinking: z.boolean().default(true),
       /** Diffusion steps; the turbo model is tuned for 8. */
       steps: z.number().int().min(1).max(200).default(8),
+      /**
+       * What the engine saves. FLAC is lossless and needs nothing extra; MP3 is
+       * smaller but newer ACE-Step builds need torchcodec for it.
+       */
+      format: z.enum(["flac", "mp3", "wav"]).default("flac"),
     })
     .prefault({}),
   /** Genre blocks, in on-air order. Defaults to the five most popular genres worldwide. */
@@ -78,6 +83,8 @@ export const MusicStation = z.object({
   artists: z.array(z.string().trim().min(1)).default([]),
   /** Decades by first year, e.g. 1980 for the eighties. */
   decades: z.array(z.number().int().min(1900).max(2100)).default([]),
+  /** Hits per 100 songs on this station; null = same as the main station. */
+  hitsShare: z.number().int().min(0).max(100).nullable().default(null),
   enabled: z.boolean().default(true),
 });
 export type MusicStation = z.infer<typeof MusicStation>;
@@ -191,6 +198,17 @@ export const Settings = z.object({
     .max(6)
     .default([])
     .refine((list) => new Set(list.map((x) => x.slot)).size === list.length, "Two stations share a slot"),
+  /** Play mostly the songs people know. */
+  hits: z
+    .object({
+      /** Out of every 100 songs, roughly how many are hits. 0 = the whole library, evenly. */
+      share: z.number().int().min(0).max(100).default(75),
+      /** Look up each artist's most-played songs on ListenBrainz (MusicBrainz for the artist id). */
+      online: z.boolean().default(true),
+      /** Optional ListenBrainz user token, in case their API asks for one. */
+      listenbrainzToken: z.string().default(""),
+    })
+    .prefault({}),
   /** Album art for songs in the player. */
   art: z
     .object({
@@ -243,6 +261,7 @@ const SECRETS: [keyof Settings, string, string?][] = [
   ["sources", "plex", "token"],
   ["access", "listenerPassword"],
   ["aiMusic", "engine", "apiKey"],
+  ["hits", "listenbrainzToken"],
 ];
 export const MASK = "********";
 

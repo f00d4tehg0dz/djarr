@@ -2,6 +2,7 @@ import type { Db } from "../db.js";
 import type { Library } from "../library/index.js";
 import type { Track, TrackRepo } from "../library/tracks.js";
 import { annotate } from "../playout.js";
+import { hitsFirst } from "../library/hits.js";
 import type { MusicStation, SettingsStore } from "../settings.js";
 import type { Logger } from "../dj/loop.js";
 
@@ -128,7 +129,8 @@ export class StationsLoop {
           this.warned.delete(slot);
           const recent = this.recent(slot);
           const queued = this.queued.get(slot) ?? [];
-          const next = pickForStation(pool, [...queued, ...recent.ids], recent.artists);
+          const share = station.hitsShare ?? this.deps.settings.get().hits.share;
+          const next = pickForStation(hitsFirst(pool, share), [...queued, ...recent.ids], recent.artists);
           if (next) {
             this.queued.set(slot, [next.id, ...queued].slice(0, 4));
             await playout.push(

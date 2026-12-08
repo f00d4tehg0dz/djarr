@@ -23,6 +23,15 @@ What the DJ talks about:
 
 How often they talk is **DJ → Talk before every Nth song**.
 
+### Hits
+
+By default the station plays mostly songs people actually know, not any old album track. Every song gets a hit score:
+
+- **From your library:** a song that's on more than one album (the single, the album, the best-of) or on a greatest-hits record counts as a hit. Remixes, live takes, demos, interludes and skits never do.
+- **From ListenBrainz:** each artist's most-played songs, from ListenBrainz's open listening data. djarr finds the artist on MusicBrainz, then asks ListenBrainz for their top recordings. One artist every couple of seconds in the background, biggest artists first, cached for a month. No account needed.
+
+Under **Music → Hits** you set the mix (75 hits in every 100 songs by default, the rest are deep cuts, never the remixes), see how far the lookups have got, and peek at what counts as a hit. Each extra station can have its own mix, from "hits only" to "whole library". Turn the online lookups off and it goes on the library clues alone.
+
 ### Requests
 
 Listeners type what they want in plain words. The brain turns it into a search, the best match goes into the next slot, and the DJ gives them a shout-out. Default limit is 3 requests per listener per hour.
@@ -114,6 +123,8 @@ The channel never falls back to your library. It stays quiet until a song is rea
 **Make a test song** (next to Test the engine) renders one 15 second song straight away, ignoring the night window, and plays it in the console. If it fails you get the engine's actual error, which is the fastest way to tell a missing model from a GPU that's out of memory.
 
 ### Running the music model
+
+Songs are saved as FLAC by default. MP3 is an option under **AI music → Audio format**, but recent ACE-Step builds need `torchcodec` to write MP3 and the prebuilt images don't have it.
 
 ```sh
 docker compose --profile aimusic up -d --build

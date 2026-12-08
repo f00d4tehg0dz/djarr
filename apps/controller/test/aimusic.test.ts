@@ -163,7 +163,7 @@ describe("AI music: engine client", () => {
     const c = new AceStepEngine({ url: "http://acestep:8001/", apiKey: "k", model: "", thinking: true, steps: 8 }, fetchImpl);
     expect(await c.health()).toBe(true);
     const id = await c.submit({ caption: "pop", lyrics: "[Instrumental]", language: "en", seconds: 120, bpm: 500 });
-    expect(engine.tasks.get(id)!.body).toMatchObject({ prompt: "pop", audio_duration: 120, bpm: 300, batch_size: 1, thinking: true, audio_format: "mp3" });
+    expect(engine.tasks.get(id)!.body).toMatchObject({ prompt: "pop", audio_duration: 120, bpm: 300, batch_size: 1, thinking: true, audio_format: "flac" });
     expect(await c.poll(id)).toEqual({ state: "running" });
     const done = await c.poll(id);
     expect(done).toEqual({ state: "done", file: `/v1/audio?path=%2Ftmp%2F${id}.mp3`, seconds: 120 });

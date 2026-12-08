@@ -33,6 +33,7 @@ export interface EngineOptions {
   model: string;
   thinking: boolean;
   steps: number;
+  format?: "flac" | "mp3" | "wav";
 }
 
 /** Station language to the engine's vocal language. ACE-Step uses ISO 639-1. */
@@ -92,7 +93,7 @@ export class AceStepEngine implements MusicEngine {
       lyrics: song.lyrics,
       vocal_language: song.language,
       audio_duration: song.seconds,
-      audio_format: "mp3",
+      audio_format: this.opts.format ?? "flac",
       batch_size: 1,
       thinking: this.opts.thinking,
       inference_steps: this.opts.steps,

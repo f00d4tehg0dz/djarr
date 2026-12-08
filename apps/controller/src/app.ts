@@ -1,3 +1,4 @@
+import { HitsService } from "./library/hits.js";
 import { EngineTrial } from "./aimusic/trial.js";
 import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -55,6 +56,7 @@ export interface App {
   aiSongs: AiMusicRepo;
   stations: StationsLoop;
   art: AlbumArt;
+  hits: HitsService;
   billing: Billing;
   backups: AutoBackup;
   /** Restart the controller (after a restore). Docker brings it back up. */
@@ -141,10 +143,11 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
 
   // Extra music stations: library songs by genre, artist or decade, one mount each.
   const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl });
+  const hits = new HitsService({ db, settings, fetchImpl, log: (m) => server.log.info(m) });
   const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
 
   const app: App = {
-    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art,
+    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art, hits,
     billing: selfHostedBilling,
     backups: new AutoBackup(db, join(config.DATA_DIR, "backups"), server.log),
     restart:
@@ -176,6 +179,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     dj?.stop();
     talk.stop();
     aiMusic.stop();
+    hits.stop();
     stations.stop();
     app.backups.stop();
     db.close();

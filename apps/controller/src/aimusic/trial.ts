@@ -13,9 +13,13 @@ export type TrialState =
 export class EngineTrial {
   current: TrialState = { state: "idle" };
 
+  /** The format the last test song came back in, for the browser. */
+  format = "flac";
+
   constructor(private engine: () => MusicEngine, private pollMs = 3000, private limitMs = 15 * 60_000) {}
 
-  start(language: string): boolean {
+  start(language: string, format = "flac"): boolean {
+    this.format = format;
     if (this.current.state === "running") return false;
     const startedAt = Date.now();
     this.current = { state: "running", startedAt, step: "Asking the engine" };
