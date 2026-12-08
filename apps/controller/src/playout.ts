@@ -21,7 +21,16 @@ export class Playout {
   }
 
   async push(item: QueueItem): Promise<void> {
-    const res = await this.fetchImpl(`${this.baseUrl}/queue`, {
+    await this.send("queue", item);
+  }
+
+  /** Play this now, cutting off whatever is on (playout drops what was waiting). */
+  async cut(item: QueueItem): Promise<void> {
+    await this.send("now", item);
+  }
+
+  private async send(path: string, item: QueueItem): Promise<void> {
+    const res = await this.fetchImpl(`${this.baseUrl}/${path}`, {
       method: "POST",
       body: annotate(item),
       signal: AbortSignal.timeout(5000),

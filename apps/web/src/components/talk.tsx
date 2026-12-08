@@ -157,7 +157,7 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
             </div>
             {e.status === "ready" && (
               <>
-                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It goes on air after the current segment.")}>Air now</button>
+                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It cuts in on the talk channel now.")}>Air now</button>
                 <button style={{ flex: "0 0 auto" }} onClick={() => void admin.talkEpisode(e.id).then(setTranscript)}>Script</button>
               </>
             )}

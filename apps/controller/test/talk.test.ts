@@ -105,7 +105,7 @@ async function talkStation(opts: { brain: boolean }) {
   const queues: Record<string, number> = { "/queue": 5, "/talk/queue": 0 };
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const u = new URL(String(url));
-    if (u.pathname.endsWith("/queue")) {
+    if (u.pathname.endsWith("/queue") || u.pathname.endsWith("/now")) {
       if (init?.method === "POST") {
         pushed.push({ url: u.pathname, body: String(init.body) });
         return Response.json({ queued: true });
@@ -179,9 +179,13 @@ describe("talk channel", () => {
     const id = t.app.producer.enqueue({ ...CALL_IN_SHOW, durationMinutes: 10 });
     await t.app.producer.idle();
     expect(t.app.talk.airNow(id)).toBe(true);
-    await t.app.talk.tick();
-    await t.app.talk.tick();
-    expect(t.pushed.every((p) => p.url === "/talk/queue")).toBe(true);
+    for (let i = 0; i < 20 && t.pushed.length < 2; i++) {
+      await t.app.talk.tick();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    // The opening cuts in at once; the rest queues behind it.
+    expect(t.pushed[0]!.url).toBe("/talk/now");
+    expect(t.pushed.slice(1).every((p) => p.url === "/talk/queue")).toBe(true);
     expect(t.pushed[0]!.body).toMatch(/djarr_kind="talk".*djarr_channel="talk".*title="Talk It Out: Opening".*liq_disable_autocue="true".*\.wav$/);
     expect(t.pushed[1]!.body).toMatch(/djarr_kind="track".*djarr_channel="talk".*:\/music\/\d\.mp3$/);
 
