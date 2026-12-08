@@ -1,0 +1,49 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+
+const servers: { close(): Promise<unknown> }[] = [];
+afterEach(async () => {
+  while (servers.length) await servers.pop()!.close();
+});
+
+async function station(models: string[], voiceUp = true) {
+  const dir = mkdtempSync(join(tmpdir(), "djarr-checks-"));
+  const fetchImpl = (async (url: string) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/api/tags") return Response.json({ models: models.map((name) => ({ name })) });
+    if (u.pathname === "/health" && u.port === "8020" && !voiceUp) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    if (u.pathname === "/health") return Response.json({ ok: true });
+    return Response.json({ length: 0 });
+  }) as typeof fetch;
+  const config = loadConfig({ ADMIN_PASSWORD: "pw", DATA_DIR: dir, CLIPS_DIR: join(dir, "c"), MUSIC_DIR: join(dir, "m"), LOG_LEVEL: "silent", DJ_ENABLED: "false" });
+  const { app, server } = await buildApp(config, { dbFile: ":memory:", fetchImpl, seed: { brain: { provider: "ollama", model: "qwen3:4b", baseUrl: "http://nas:11434" } } });
+  servers.push(server);
+  return { app, server };
+}
+
+const get = async (server: Awaited<ReturnType<typeof station>>["server"]) =>
+  (await server.inject({ url: "/api/admin/checks", headers: { authorization: "Bearer pw" } })).json().items as { id: string; level: string; detail: string; fix?: string }[];
+
+describe("system check", () => {
+  it("says to pull a missing model and flags an empty library", async () => {
+    const { server } = await station(["llama3:8b"]);
+    const items = await get(server);
+    const brain = items.find((i) => i.id === "brain")!;
+    expect(brain.level).toBe("bad");
+    expect(brain.fix).toBe("Run: ollama pull qwen3:4b");
+    expect(items.find((i) => i.id === "library")!.level).toBe("bad");
+    expect(items.find((i) => i.id === "talk")!.level).toBe("off");
+  });
+
+  it("is happy when the model is there, and names a voice service it can't reach", async () => {
+    const { server } = await station(["qwen3:4b"], false);
+    const items = await get(server);
+    expect(items.find((i) => i.id === "brain")!.level).toBe("ok");
+    expect(items.find((i) => i.id === "voice")).toMatchObject({ level: "bad", detail: expect.stringContaining("ECONNREFUSED") });
+    expect(items.find((i) => i.id === "playout")!.level).toBe("ok");
+  });
+});

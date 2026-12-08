@@ -48,6 +48,14 @@ export interface AiMusic {
 
 export type SongStatus = "brief" | "rendering" | "ready" | "failed";
 
+export interface SystemCheck {
+  id: string;
+  name: string;
+  level: "ok" | "warn" | "bad" | "off";
+  detail: string;
+  fix?: string;
+}
+
 export interface EngineTrial {
   state: "idle" | "running" | "failed" | "done";
   step?: string;
@@ -286,6 +294,7 @@ export function adminApi(password: string) {
     aiRenderNow: (on: boolean) => a<{ renderNow: boolean }>("/api/admin/ai/render-now", { method: "POST", body: JSON.stringify({ on }) }),
     aiDeleteSong: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/songs/${id}`, { method: "DELETE" }),
     aiTestEngine: () => a<{ ok: boolean }>("/api/admin/ai/engine/test", { method: "POST" }),
+    checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
     aiTrialStart: () => a<{ ok: boolean }>("/api/admin/ai/engine/trial", { method: "POST" }),
     aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),
     /** The finished test song, as a URL the page can play. */

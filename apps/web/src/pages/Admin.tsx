@@ -14,6 +14,7 @@ import { TalkSection } from "../components/talk";
 import { AiMusicSection } from "../components/aimusic";
 import { BackupSection } from "../components/backup";
 import { StationsSection } from "../components/stations";
+import { SystemCheckCard } from "../components/checks";
 
 const TABS = [
   { id: "station", title: "Station", body: StationSection },
@@ -117,6 +118,7 @@ function Console({ admin, initial, station }: { admin: ReturnType<typeof adminAp
         <a href="/" style={{ flex: "0 0 auto" }}>Open player</a>
       </div>
       <div className="muted">Plan: {station.plan} · every feature is included when you self-host.</div>
+      <SystemCheckCard admin={admin} />
       <nav className="tabs">
         {TABS.map((t) => (
           <button key={t.id} className={t.id === tab ? "active" : ""} onClick={() => setTab(t.id)}>{t.title}</button>

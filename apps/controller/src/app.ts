@@ -35,6 +35,7 @@ import { VoiceClient } from "./voice.js";
 
 export interface App {
   config: Config;
+  fetchImpl: typeof fetch;
   db: Db;
   settings: SettingsStore;
   tracks: TrackRepo;
@@ -143,7 +144,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
 
   const app: App = {
-    config, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art,
+    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art,
     billing: selfHostedBilling,
     backups: new AutoBackup(db, join(config.DATA_DIR, "backups"), server.log),
     restart:

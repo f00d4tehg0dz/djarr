@@ -1,3 +1,4 @@
+import { runChecks } from "../checks.js";
 import { vocalLanguage } from "../aimusic/engine.js";
 import { timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -115,6 +116,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       return { ...result, total: app.tracks.count(), bySource: app.tracks.countsBySource() };
     });
 
+    admin.get("/api/admin/checks", async () => ({ items: await runChecks(app, app.fetchImpl) }));
     admin.get("/api/admin/library", async () => ({ total: app.tracks.count(), bySource: app.tracks.countsBySource() }));
 
     admin.post("/api/admin/sources/:name/test", async (req, reply) => {
