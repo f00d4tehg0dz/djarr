@@ -156,6 +156,11 @@ describe("voices", () => {
   it("falls back to piper when kokoro does not speak the language", () => {
     expect(chooseVoice(voice, languagePack("de"))).toMatchObject({ engine: "piper", voice: "de_DE-thorsten-medium" });
   });
+  it("gives chatterbox the language's kokoro voice to copy, or kokoro's english one", () => {
+    expect(chooseVoice({ ...voice, engine: "chatterbox" }, languagePack("ja"))).toEqual({ engine: "chatterbox", voice: "jf_alpha", lang: "ja" });
+    expect(chooseVoice({ ...voice, engine: "chatterbox" }, languagePack("de"))).toEqual({ engine: "chatterbox", voice: "af_heart", lang: "de" });
+    expect(chooseVoice({ ...voice, engine: "chatterbox", voice: "me" }, languagePack("de"))).toMatchObject({ voice: "me" });
+  });
   it("respects 'none'", () => {
     expect(chooseVoice({ ...voice, engine: "none" }, languagePack("en"))).toBeNull();
   });

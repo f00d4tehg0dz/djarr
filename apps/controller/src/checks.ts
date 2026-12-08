@@ -69,6 +69,27 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
       : { id: "voice", name: "Voice", level: "bad", detail: `Can't reach the voice service at ${host(config.VOICE_URL)}${r.error ? ` (${r.error})` : ""}.`, fix: "Check the voice container's logs." };
   };
 
+  const chatterbox = async (): Promise<Check | null> => {
+    const used = s.voice.engine === "chatterbox" || s.personas.some((p) => p.voiceEngine === "chatterbox") || s.talk.shows.some((t) => t.host.voiceEngine === "chatterbox" || t.guest?.voiceEngine === "chatterbox");
+    if (!used) return null;
+    const name = "Chatterbox voice";
+    const r = await reach(fetchImpl, `${config.VOICE_URL.replace(/\/$/, "")}/engines`);
+    let up: boolean | undefined;
+    try {
+      up = (JSON.parse(r.body) as { chatterbox?: { reachable?: boolean } }).chatterbox?.reachable;
+    } catch {
+      up = undefined;
+    }
+    if (up) return { id: "chatterbox", name, level: "ok", detail: "Chatterbox is up and reading the links." };
+    return {
+      id: "chatterbox",
+      name,
+      level: "warn",
+      detail: up === undefined ? "Couldn't ask the voice service about Chatterbox." : "Chatterbox isn't reachable, so Kokoro is reading its lines for now.",
+      fix: "Start it with the chatterbox profile (or chatterbox-intel on an Arc GPU) and set CHATTERBOX_URL on the voice container. The first line takes a while: it downloads the models.",
+    };
+  };
+
   const playout = async (): Promise<Check[]> => {
     const r = await reach(fetchImpl, `${config.PLAYOUT_URL.replace(/\/$/, "")}/health`);
     if (!r.ok)
@@ -146,6 +167,6 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
     };
   };
 
-  const [b, v, p, m, st] = await Promise.all([brain(), voice(), playout(), music(), streams()]);
-  return [b, v, ...p, st, library(), talk(), m];
+  const [b, v, cb, p, m, st] = await Promise.all([brain(), voice(), chatterbox(), playout(), music(), streams()]);
+  return [b, v, ...(cb ? [cb] : []), ...p, st, library(), talk(), m];
 }

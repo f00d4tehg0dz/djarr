@@ -37,4 +37,8 @@ Add the Cloudflare Tunnel service from the main `docker-compose.yml`, or point y
 
 ## AI music on TrueNAS
 
-ACE-Step needs an NVIDIA GPU. If your NAS has one passed through to apps you can run it there, otherwise run it on a desktop with a GPU and set **AI music → Engine URL** to that machine. It only renders at night by default anyway.
+ACE-Step needs a GPU (NVIDIA, or Intel Arc with the `djarr-acestep-xpu` image). If your NAS has one passed through to apps you can run it there, otherwise run it on a desktop with a GPU and set **AI music → Engine URL** to that machine. It only renders at night by default anyway.
+
+## Chatterbox on TrueNAS
+
+The YAML has a commented out `chatterbox` service, one for CPU and one for Intel Arc. Uncomment one, update the app, then pick **Chatterbox** under Admin → Voice. English runs fine on the CPU one. If you're running other languages, use the GPU. It shares the `models` dataset with the voice container, so there's nothing new to make.

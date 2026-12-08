@@ -45,6 +45,7 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
               onChange={(voiceEngine) => updatePersona(i, { voiceEngine })}
               options={[
                 { value: "", label: "Same as the station" },
+                { value: "chatterbox", label: "Chatterbox" },
                 { value: "kokoro", label: "Kokoro" },
                 { value: "piper", label: "Piper" },
               ]}

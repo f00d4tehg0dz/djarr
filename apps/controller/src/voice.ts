@@ -5,7 +5,7 @@ import type { LanguagePack } from "./i18n.js";
 import type { Settings } from "./settings.js";
 
 export interface VoiceChoice {
-  engine: "piper" | "kokoro" | "tone";
+  engine: "piper" | "kokoro" | "chatterbox" | "tone";
   voice: string;
   lang: string;
 }
@@ -18,6 +18,9 @@ export function chooseVoice(s: Settings["voice"], pack: LanguagePack): VoiceChoi
   if (s.engine === "none") return null;
   if (s.engine === "tone") return { engine: "tone", voice: "tone", lang: pack.code };
   if (s.voice) return { engine: s.engine, voice: s.voice, lang: pack.code };
+  // Chatterbox copies a voice from a short clip; by default that clip is made
+  // with the language's Kokoro voice (or Kokoro's English voice if it has none).
+  if (s.engine === "chatterbox") return { engine: "chatterbox", voice: pack.voices.kokoro ?? "af_heart", lang: pack.code };
   const preferred = pack.voices[s.engine];
   if (preferred) return { engine: s.engine, voice: preferred, lang: pack.code };
   if (pack.voices.piper) return { engine: "piper", voice: pack.voices.piper, lang: pack.code };
@@ -64,7 +67,8 @@ export class VoiceClient {
         speed,
         ...(opts?.bed ? { bed: opts.bed, bed_level_db: opts.bedLevelDb ?? -18 } : {}),
       }),
-      signal: AbortSignal.timeout(180_000),
+      // Chatterbox on a CPU, or its first model download, can take a while.
+      signal: AbortSignal.timeout(choice.engine === "chatterbox" ? 600_000 : 180_000),
     });
     if (!res.ok) throw new Error(`voice answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return new Uint8Array(await res.arrayBuffer());
