@@ -85,6 +85,8 @@ export class TalkChannel {
   /** What's airing: an episode and the next item to queue. */
   private program: { episode: Episode; next: number; slotKey: string | null } | null = null;
   private manual: string | null = null;
+  /** An episode being made that should go on air as soon as it's ready. */
+  private pendingAir: string | null = null;
   private airedSlots = new Set<string>();
   private lastSweep = 0;
 
@@ -133,6 +135,11 @@ export class TalkChannel {
     return true;
   }
 
+  /** Air this episode the moment it's ready (it's still being made). */
+  airWhenReady(episodeId: string): void {
+    this.pendingAir = episodeId;
+  }
+
   nowAiring(): { episodeId: string; title: string; show: string; slotKey: string | null } | null {
     const p = this.program;
     return p ? { episodeId: p.episode.id, title: p.episode.title, show: p.episode.manifest?.showTitle ?? "", slotKey: p.slotKey } : null;
@@ -145,6 +152,14 @@ export class TalkChannel {
       const s = this.deps.settings.get();
       if (!s.talk.enabled) return;
       this.produceAhead();
+      if (this.pendingAir) {
+        const ep = this.deps.repo.get(this.pendingAir);
+        if (!ep || ep.status === "failed") this.pendingAir = null;
+        else if (ep.status === "ready") {
+          this.manual = ep.id;
+          this.pendingAir = null;
+        }
+      }
       await this.sweep(s.talk.keepEpisodes);
       // A manual "air now" or a show whose slot just began cuts in at once.
       const start = this.takeStart();

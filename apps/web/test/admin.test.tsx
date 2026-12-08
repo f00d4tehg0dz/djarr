@@ -165,8 +165,8 @@ describe("admin console", () => {
     expect(screen.getByText(/Failed: The brain didn't return/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Script" }));
     expect(await screen.findByText("Good evening, night owls.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Make an episode now" }));
-    expect(c.calls.find((x) => x.path === "/api/admin/talk/produce")!.body).toEqual({ showId: "talk-it-out" });
+    await userEvent.click(screen.getByRole("button", { name: "Make one and air it" }));
+    expect(c.calls.find((x) => x.path === "/api/admin/talk/produce")!.body).toEqual({ showId: "talk-it-out", air: true });
   });
 });
 

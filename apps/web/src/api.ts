@@ -48,6 +48,12 @@ export interface AiMusic {
 
 export type SongStatus = "brief" | "rendering" | "ready" | "failed";
 
+export interface ShowPreset {
+  blurb: string;
+  mix: string;
+  show: ShowTemplate;
+}
+
 export interface SystemCheck {
   id: string;
   name: string;
@@ -110,6 +116,8 @@ export interface ShowTemplate {
   host: TalkCharacter;
   guest: TalkCharacter | null;
   musicBreaks: boolean;
+  /** Songs per break; null fills the show's length with music. */
+  songsPerBreak: number | null;
   disclaimer: boolean;
 }
 
@@ -273,7 +281,8 @@ export function adminApi(password: string) {
     imaging: () => a<{ dir: string; jingles: string[]; beds: string[] }>("/api/admin/imaging"),
     talkEpisodes: () => a<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] }>("/api/admin/talk/episodes"),
     talkEpisode: (id: string) => a<{ title: string; transcript: { label: string; lines: { role: string; name: string; text: string }[] }[] }>(`/api/admin/talk/episodes/${id}`),
-    produce: (showId: string) => a<{ id: string }>("/api/admin/talk/produce", { method: "POST", body: JSON.stringify({ showId }) }),
+    produce: (showId: string, air = false) => a<{ id: string }>("/api/admin/talk/produce", { method: "POST", body: JSON.stringify({ showId, air }) }),
+    talkTemplates: () => a<{ items: ShowPreset[] }>("/api/admin/talk/templates"),
     airEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}/air`, { method: "POST" }),
     deleteEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}`, { method: "DELETE" }),
     ai: () =>

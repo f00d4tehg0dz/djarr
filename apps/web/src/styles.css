@@ -214,3 +214,9 @@ code { font-size: .85em; word-break: break-all; }
 .check-ok .check-mark { background: #30a46c; }
 .check-warn .check-mark { background: #f5a524; }
 .check-bad .check-mark { background: #e5484d; }
+
+/* Talk show templates */
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .8rem; margin-bottom: 1.4rem; }
+.template-grid .card { margin: 0; display: flex; flex-direction: column; }
+.template-grid .card button { margin-top: auto; align-self: flex-start; }
+.template .chip { white-space: nowrap; }

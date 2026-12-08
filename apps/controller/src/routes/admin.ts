@@ -1,3 +1,4 @@
+import { SHOW_PRESETS } from "../talk/templates.js";
 import { runChecks } from "../checks.js";
 import { vocalLanguage } from "../aimusic/engine.js";
 import { timingSafeEqual } from "node:crypto";
@@ -179,6 +180,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     });
 
     // Talk channel: episodes and production.
+    admin.get("/api/admin/talk/templates", async () => ({ items: SHOW_PRESETS }));
     admin.get("/api/admin/talk/episodes", async () => ({
       producing: app.producer.producing,
       airing: app.talk.nowAiring(),
@@ -206,11 +208,13 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     });
 
     admin.post("/api/admin/talk/produce", async (req, reply) => {
-      const { showId } = (req.body ?? {}) as { showId?: string };
+      const { showId, air } = (req.body ?? {}) as { showId?: string; air?: boolean };
       const show = app.settings.get().talk.shows.find((x) => x.id === showId);
-      if (!show) return reply.code(404).send({ error: "No show with that id." });
+      if (!show) return reply.code(404).send({ error: "No show with that id. Save first if you just added it." });
       if (!app.dj.brain()) return reply.code(400).send({ error: "The talk channel needs a brain (a language model). Set one up under Brain." });
-      return reply.code(202).send({ id: app.producer.enqueue(show) });
+      const id = app.producer.enqueue(show);
+      if (air) app.talk.airWhenReady(id);
+      return reply.code(202).send({ id });
     });
 
     admin.post("/api/admin/talk/episodes/:id/air", async (req, reply) => {

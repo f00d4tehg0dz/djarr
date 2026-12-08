@@ -1,0 +1,204 @@
+import { CALL_IN_SHOW, type Character, type ShowTemplate } from "./shows.js";
+
+/** A ready-made show you can add in one click, then tweak. */
+export interface ShowPreset {
+  /** Short pitch for the gallery. */
+  blurb: string;
+  /** "Talk-heavy", "Balanced" or "Music-heavy", for the gallery. */
+  mix: string;
+  show: ShowTemplate;
+}
+
+const cast = (name: string, description: string): Character => ({ name, description, voiceEngine: "", voice: "" });
+
+/**
+ * The gallery. All shows and characters are original and fictional; the
+ * brain writes each episode fresh from the premise in the station language.
+ */
+export const SHOW_PRESETS: ShowPreset[] = [
+  {
+    blurb: "Late-night call-in advice: invented callers with everyday dilemmas, a warm host and a calm counsellor.",
+    mix: "Balanced",
+    show: CALL_IN_SHOW,
+  },
+  {
+    blurb: "Two night-owl hosts riff on small questions of modern life. Easy company for the small hours.",
+    mix: "Talk-heavy",
+    show: {
+      id: "the-late-shift",
+      title: "The Late Shift",
+      format: "conversation",
+      premise:
+        "Two friends who both work nights keep each other company on air, chewing over the small questions of modern life: " +
+        "etiquette, habits, pet peeves, little joys. Funny, warm, a bit philosophical after midnight.",
+      durationMinutes: 60,
+      segments: 5,
+      topics: ["texting etiquette", "sleep", "neighbours", "guilty pleasures", "nostalgia", "small talk", "routines"],
+      host: cast("Dex", "Quick-witted, a little cynical, secretly sentimental. Asks the questions."),
+      guest: cast("Mara", "Endlessly curious, optimistic, full of odd facts and stories from her night job at a bakery."),
+      musicBreaks: true,
+      songsPerBreak: 1,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "A curious host and a fictional physicist explain the science hiding in everyday things.",
+    mix: "Balanced",
+    show: {
+      id: "kitchen-table-science",
+      title: "Kitchen Table Science",
+      format: "conversation",
+      premise:
+        "Everyday science explained over a cup of tea. Each topic starts from something ordinary (why toast lands butter-side down, " +
+        "how a microwave works) and gets to the real science in plain words. Accurate, general, no invented statistics.",
+      durationMinutes: 60,
+      segments: 4,
+      topics: ["kitchen chemistry", "weather", "the human body", "sound and music", "space", "animals", "electricity"],
+      host: cast("Ollie", "Enthusiastic, asks the questions a listener would, happy to admit when he's lost."),
+      guest: cast("Dr. Ines Navarro", "A fictional physicist: clear, patient, fond of simple analogies, careful to say when science isn't settled."),
+      musicBreaks: true,
+      songsPerBreak: 2,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "A host and a fictional record-shop owner talk genres, eras and how great songs are built.",
+    mix: "Music-heavy",
+    show: {
+      id: "second-spin",
+      title: "Second Spin",
+      format: "conversation",
+      premise:
+        "A show for music lovers. The host and the owner of a (fictional) second-hand record shop talk about genres, eras, " +
+        "instruments and what makes a song work, then play some music. General music history and craft; no gossip about real people.",
+      durationMinutes: 90,
+      segments: 5,
+      topics: ["what makes a chorus stick", "the sound of a decade", "one-hit wonders as a phenomenon", "drums", "cover versions", "B-sides", "film soundtracks"],
+      host: cast("Kit", "A radio lifer with big enthusiasm and a terrible memory for names."),
+      guest: cast("Bernie", "Runs a dusty record shop, has heard everything, opinionated but generous, dry humour."),
+      musicBreaks: true,
+      songsPerBreak: null,
+      disclaimer: false,
+    },
+  },
+  {
+    blurb: "Call-in DIY help: invented callers with leaky taps and wobbly shelves, and a fictional handywoman.",
+    mix: "Balanced",
+    show: {
+      id: "fix-it-hour",
+      title: "Fix-It Hour",
+      format: "call-in",
+      premise:
+        "A cheerful call-in show about home repairs, gardening and DIY. Callers describe a household problem; the fictional handywoman " +
+        "talks them through the usual causes and safe first steps, and says when to call a qualified tradesperson (always for gas, mains electrics and structure).",
+      durationMinutes: 60,
+      segments: 5,
+      topics: ["plumbing", "squeaky doors", "painting", "garden pests", "shelves", "damp", "furniture"],
+      host: cast("Sam", "Friendly, hopeless at DIY, asks the obvious questions on behalf of the listener."),
+      guest: cast("Hettie", "A fictional handywoman with forty years on the job: practical, safety-first, gently teasing."),
+      musicBreaks: true,
+      songsPerBreak: 2,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "Call-in cooking questions with a fictional chef: substitutions, rescues and weeknight ideas.",
+    mix: "Balanced",
+    show: {
+      id: "the-recipe-line",
+      title: "The Recipe Line",
+      format: "call-in",
+      premise:
+        "Listeners ring in with kitchen questions: what to cook with what's left in the fridge, rescuing a dish gone wrong, swaps for allergies. " +
+        "The fictional chef answers with simple, practical cooking advice and food-safety common sense.",
+      durationMinutes: 60,
+      segments: 5,
+      topics: ["leftovers", "baking", "spices", "batch cooking", "vegetarian swaps", "kitchen disasters", "breakfast"],
+      host: cast("Priya", "Bubbly, always hungry, keeps the calls moving."),
+      guest: cast("Chef Arlo", "A fictional chef: unfussy, encouraging, loves a shortcut, hates waste."),
+      musicBreaks: true,
+      songsPerBreak: 2,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "Original spooky stories and folklore-style legends, told by a campfire narrator. Fiction, clearly.",
+    mix: "Talk-heavy",
+    show: {
+      id: "the-campfire",
+      title: "The Campfire",
+      format: "conversation",
+      premise:
+        "A late-night storytelling show. The narrator tells short, original, eerie (never gory) tales in the style of folklore and urban " +
+        "legends, and the co-host reacts and asks what it all means. Every story is invented for the show.",
+      durationMinutes: 60,
+      segments: 4,
+      topics: ["a lighthouse", "an old radio", "a train that runs once a year", "the house at the end of the road", "a lake", "a lost hiker", "a strange shop"],
+      host: cast("Wren", "A hushed, theatrical storyteller who savours every pause."),
+      guest: cast("Tobi", "Easily spooked, funny, asks the questions the audience is thinking."),
+      musicBreaks: true,
+      songsPerBreak: 1,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "Language nerds dig into word origins, idioms and why we say the odd things we say.",
+    mix: "Talk-heavy",
+    show: {
+      id: "word-nerds",
+      title: "Word Nerds",
+      format: "conversation",
+      premise:
+        "A playful show about language: where words and idioms come from, slang across generations, grammar myths, and how other languages say it. " +
+        "Sticks to well-known etymology and says so when an origin is uncertain.",
+      durationMinutes: 45,
+      segments: 4,
+      topics: ["idioms", "slang", "loanwords", "grammar myths", "names", "swearing (kept clean)", "words that changed meaning"],
+      host: cast("Nell", "A crossword fanatic with a pun for every occasion."),
+      guest: cast("Professor Abe Lund", "A fictional linguist: warm, precise, delighted by exceptions."),
+      musicBreaks: true,
+      songsPerBreak: 1,
+      disclaimer: false,
+    },
+  },
+  {
+    blurb: "Sports talk without the scores: classic debates, tactics and what makes a great team. Evergreen, no fake results.",
+    mix: "Balanced",
+    show: {
+      id: "the-dugout",
+      title: "The Dugout",
+      format: "conversation",
+      premise:
+        "Two fans talk sport in general: tactics, training, rivalries as a phenomenon, the psychology of a comeback, how rules changed games. " +
+        "No live scores, no invented results or quotes, no claims about real players' private lives.",
+      durationMinutes: 60,
+      segments: 4,
+      topics: ["comebacks", "home advantage", "training myths", "rule changes", "team captains", "pre-match rituals", "underdogs"],
+      host: cast("Gus", "A loud, loyal fan with strong opinions and a soft heart."),
+      guest: cast("Coach Dani", "A fictional retired coach: calm, tactical, loves explaining why things work."),
+      musicBreaks: true,
+      songsPerBreak: 2,
+      disclaimer: false,
+    },
+  },
+  {
+    blurb: "A one-host chill hour: short reflections between plenty of music. Light on the brain, easy on a CPU.",
+    mix: "Music-heavy",
+    show: {
+      id: "slow-hour",
+      title: "The Slow Hour",
+      format: "conversation",
+      premise:
+        "A calm, unhurried hour. The host shares short, gentle reflections on noticing small things, slowing down, and the time of day, " +
+        "then lets the music play. No guests, no news, nothing urgent.",
+      durationMinutes: 60,
+      segments: 3,
+      topics: ["rain", "walking", "the night sky", "tea", "old photographs", "letting go", "mornings"],
+      host: cast("Sol", "Soft-spoken, kind, poetic without being precious."),
+      guest: null,
+      musicBreaks: true,
+      songsPerBreak: null,
+      disclaimer: false,
+    },
+  },
+];
