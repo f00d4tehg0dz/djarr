@@ -1,6 +1,6 @@
 """HTTP API for djarr's Chatterbox voice.
 
-POST /synthesize  {"text", "lang", "speed"?, "reference"? (base64 WAV), "exaggeration"?} -> audio/wav
+POST /synthesize  {"text", "lang", "speed"?, "reference"? (base64 WAV), "delivery"? (calm|natural|lively)} -> audio/wav
 GET  /health
 
 The voice sidecar sends the reference clip, so this service holds no voices
@@ -16,6 +16,7 @@ import io
 import logging
 import os
 import wave
+from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
@@ -37,7 +38,7 @@ class SynthesizeBody(BaseModel):
     lang: str = "en"
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     reference: str | None = None
-    exaggeration: float = Field(default=0.5, ge=0.0, le=2.0)
+    delivery: Literal["calm", "natural", "lively"] = "natural"
 
 
 def to_wav(samples: np.ndarray, rate: int) -> bytes:
@@ -72,7 +73,7 @@ async def synthesize(body: SynthesizeBody) -> Response:
             reference = base64.b64decode(body.reference, validate=True)
         except (binascii.Error, ValueError) as err:
             raise HTTPException(400, "reference must be a base64 WAV") from err
-    speech = Speech(text=body.text, lang=body.lang, reference=reference, exaggeration=body.exaggeration)
+    speech = Speech(text=body.text, lang=body.lang, reference=reference, delivery=body.delivery)
     async with _gate:
         try:
             samples = await asyncio.to_thread(backend.speak, speech)

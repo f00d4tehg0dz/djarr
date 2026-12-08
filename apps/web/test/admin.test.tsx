@@ -208,4 +208,39 @@ describe("hits", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(c.saved().hits.share).toBe(90));
   });
+
+  it("browses the voice library, previews a voice and puts it on air with Chatterbox", async () => {
+    browserStubs();
+    const previews: unknown[] = [];
+    const c = controller(settings({ setupComplete: true, voice: { engine: "chatterbox" } }), {
+      "GET /api/admin/voices": {
+        kokoro: [
+          { id: "am_michael", name: "Michael", lang: "en", accent: "American English", gender: "male", kind: "kokoro" },
+          { id: "bf_emma", name: "Emma", lang: "en", accent: "British English", gender: "female", kind: "kokoro" },
+          { id: "ef_dora", name: "Dora", lang: "es", accent: "Spanish", gender: "female", kind: "kokoro" },
+        ],
+        clips: [{ id: "adrian", name: "Adrian", seconds: 14, kind: "clip" }],
+      },
+      "POST /api/admin/voices/preview": (body: unknown) => {
+        previews.push(body);
+        return new Response(new Uint8Array([82, 73, 70, 70]), { headers: { "content-type": "audio/wav" } });
+      },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Voice" }));
+    expect(await screen.findByText("Voice library")).toBeInTheDocument();
+    // English voices first (the station language), plus your own clip.
+    expect(screen.getByText("Michael")).toBeInTheDocument();
+    expect(screen.queryByText("Dora")).not.toBeInTheDocument();
+    expect(screen.getByText(/Your clip · 14s/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Voice type"), "female");
+    expect(screen.queryByText("Michael")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Play Emma" }));
+    await waitFor(() => expect(previews).toEqual([{ engine: "chatterbox", voice: "bf_emma" }]));
+    await userEvent.click(screen.getByRole("button", { name: "Use Adrian" }));
+    await userEvent.selectOptions(screen.getByLabelText("Delivery"), "lively");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(c.saved().voice).toMatchObject({ engine: "chatterbox", voice: "adrian", delivery: "lively" }));
+  });
 });

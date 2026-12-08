@@ -102,6 +102,8 @@ Don't want to write a show from scratch? **Add a show from a template** opens a 
 | Word Nerds | Word origins and idioms | Talk-heavy |
 | The Dugout | Sports talk, no scores | Balanced |
 | The Slow Hour | One host, chill reflections | Music-heavy |
+| Under the Hood | Call-in car help from two bickering sibling mechanics | Talk-heavy |
+| After Hours | Late-night love and relationship call-in, a comedian and a doctor | Talk-heavy |
 
 Add one, tweak the names and premise if you like, save, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
 

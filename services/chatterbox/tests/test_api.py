@@ -52,3 +52,18 @@ def test_split_text_keeps_sentences_under_the_limit():
     assert " ".join(chunks).split() == text.split()
     assert split_text("Short one.") == ["Short one."]
     assert split_text("   ") == []
+
+
+def test_sound_cues_survive_only_for_the_english_models():
+    from djarr_chatterbox.models import clean_tags
+
+    text = "Oh wow [Laugh] that's [sound effect: horn] wild [clear  throat] anyway."
+    assert clean_tags(text, keep=True) == "Oh wow [laugh] that's wild [clear throat] anyway."
+    assert clean_tags(text, keep=False) == "Oh wow that's wild anyway."
+
+
+def test_delivery_is_passed_and_checked():
+    res = client.post("/synthesize", json={"text": "Easy now.", "delivery": "calm"})
+    assert res.status_code == 200
+    assert backend.calls[-1].delivery == "calm"
+    assert client.post("/synthesize", json={"text": "x", "delivery": "shouty"}).status_code == 422

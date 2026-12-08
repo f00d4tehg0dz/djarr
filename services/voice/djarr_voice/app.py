@@ -2,6 +2,8 @@
 
 POST /synthesize  {"text", "engine", "voice", "lang", "speed", "bed"?, "bed_level_db"?} -> audio/wav
 GET  /engines     which engines are installed (and whether Chatterbox is up)
+GET  /voices      the voice library: Kokoro's voices and your own clips for Chatterbox
+PUT  /voices/clips/{name}   {"audio": base64 WAV} keep a clip; DELETE removes it
 GET  /health
 """
 
@@ -10,12 +12,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .engines import ENGINES, SpeechRequest
+from . import engines as _engines
+from .engines import ENGINES, SpeechRequest, strip_tags
 from .mix import bed_path, mix_bed
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
@@ -31,6 +35,7 @@ class SynthesizeBody(BaseModel):
     voice: str
     lang: str = "en"
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    delivery: Literal["calm", "natural", "lively"] = "natural"
     # Optional music bed (a WAV in the station-audio folder) mixed under the voice.
     bed: str | None = None
     bed_level_db: float = Field(default=-18.0, ge=-40.0, le=0.0)
@@ -56,7 +61,10 @@ async def synthesize(body: SynthesizeBody) -> Response:
     engine = ENGINES.get(body.engine)
     if engine is None or not engine.available():
         raise HTTPException(400, f"engine {body.engine!r} is not available")
-    req = SpeechRequest(text=body.text, voice=body.voice, lang=body.lang, speed=body.speed)
+    text = body.text if body.engine == "chatterbox" else strip_tags(body.text)
+    if not text:
+        raise HTTPException(400, "nothing to say")
+    req = SpeechRequest(text=text, voice=body.voice, lang=body.lang, speed=body.speed, delivery=body.delivery)
     async with _gate:
         try:
             audio = await asyncio.to_thread(engine.synthesize, req)
@@ -72,3 +80,34 @@ async def synthesize(body: SynthesizeBody) -> Response:
         except Exception as err:  # a bad bed never costs us the link
             logging.warning("bed skipped: %s", err)
     return Response(content=audio, media_type="audio/wav")
+
+
+class ClipBody(BaseModel):
+    audio: str = Field(min_length=1, max_length=8_000_000)
+
+
+@app.get("/voices")
+def voices() -> dict:
+    return _engines.list_voices()
+
+
+@app.put("/voices/clips/{name}")
+def put_clip(name: str, body: ClipBody) -> dict:
+    import base64
+    import binascii
+
+    try:
+        audio = base64.b64decode(body.audio, validate=True)
+    except (binascii.Error, ValueError) as err:
+        raise HTTPException(400, "audio must be a base64 WAV") from err
+    try:
+        return _engines.save_clip(name, audio)
+    except ValueError as err:
+        raise HTTPException(400, str(err)) from err
+
+
+@app.delete("/voices/clips/{name}")
+def delete_clip(name: str) -> dict:
+    if not _engines.delete_clip(name):
+        raise HTTPException(404, "no such clip")
+    return {"ok": True}

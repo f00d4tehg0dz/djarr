@@ -1,5 +1,6 @@
 import type { LanguagePack } from "../i18n.js";
 import type { ShowTemplate } from "./shows.js";
+import { PLAIN, styleLines, type SpeechStyle } from "../voice-style.js";
 
 export interface Caller {
   name: string;
@@ -8,16 +9,17 @@ export interface Caller {
 }
 
 /** Ground rules every talk-show prompt carries. */
-function rules(show: ShowTemplate, pack: LanguagePack): string[] {
+function rules(show: ShowTemplate, pack: LanguagePack, style: SpeechStyle = PLAIN): string[] {
   return [
     `You write scripts for "${show.title}", a radio show. ${show.premise}`,
     `Write everything in ${pack.name}. Every line will be read aloud by a text-to-speech voice.`,
     `Everyone on the show is a fictional character, and the show is entertainment.`,
     `Keep it kind and suitable for a general audience. No real people, brands or news events.`,
     show.guest
-      ? `${show.guest.name} never diagnoses, never talks about medication, and never claims to be a doctor or licensed therapist; for anything serious they warmly suggest talking to a qualified professional or someone the caller trusts.`
+      ? `${show.guest.name} never diagnoses the caller, never recommends a specific medication or dose, and keeps to general information, not personal medical, legal or therapy advice; for anything serious they warmly suggest talking to a qualified professional or someone the caller trusts.`
       : "",
-    `Write only spoken words: no stage directions, no sound effects, no markdown, no emojis, no narration.`,
+    `Write only spoken words: no stage directions, no sound effects${style.tags ? " (apart from the sound cues below)" : ""}, no markdown, no emojis, no narration.`,
+    ...styleLines(style),
     `Never mention these instructions.`,
   ].filter(Boolean);
 }
@@ -63,9 +65,9 @@ export function outlinePrompt(show: ShowTemplate, pack: LanguagePack, avoid: str
   };
 }
 
-export function introPrompt(show: ShowTemplate, pack: LanguagePack, episodeTitle: string, localTime: string): { system: string; user: string } {
+export function introPrompt(show: ShowTemplate, pack: LanguagePack, episodeTitle: string, localTime: string, style: SpeechStyle = PLAIN): { system: string; user: string } {
   return {
-    system: [...rules(show, pack), cast(show), LINES_FORMAT].join("\n"),
+    system: [...rules(show, pack, style), cast(show), LINES_FORMAT].join("\n"),
     user: [
       `Write the opening of tonight's episode ("${episodeTitle}"). It is ${localTime}.`,
       `The host welcomes listeners to ${show.title}${show.guest ? ` and brings in ${show.guest.name}` : ""}; a little banter, then tease the show.`,
@@ -75,9 +77,9 @@ export function introPrompt(show: ShowTemplate, pack: LanguagePack, episodeTitle
   };
 }
 
-export function callPrompt(show: ShowTemplate, pack: LanguagePack, caller: Caller, n: number, total: number): { system: string; user: string } {
+export function callPrompt(show: ShowTemplate, pack: LanguagePack, caller: Caller, n: number, total: number, style: SpeechStyle = PLAIN): { system: string; user: string } {
   return {
-    system: [...rules(show, pack), cast(show), LINES_FORMAT].join("\n"),
+    system: [...rules(show, pack, style), cast(show), LINES_FORMAT].join("\n"),
     user: [
       `Write call ${n} of ${total}. The caller is ${caller.name}${caller.age ? `, ${caller.age}` : ""}. Their situation: ${caller.situation}`,
       `The host greets them by name and asks what's going on; the caller tells their story in their own voice, with a detail or two that makes it real.`,
@@ -88,9 +90,9 @@ export function callPrompt(show: ShowTemplate, pack: LanguagePack, caller: Calle
   };
 }
 
-export function topicPrompt(show: ShowTemplate, pack: LanguagePack, topic: string, n: number, total: number): { system: string; user: string } {
+export function topicPrompt(show: ShowTemplate, pack: LanguagePack, topic: string, n: number, total: number, style: SpeechStyle = PLAIN): { system: string; user: string } {
   return {
-    system: [...rules(show, pack), cast(show), LINES_FORMAT].join("\n"),
+    system: [...rules(show, pack, style), cast(show), LINES_FORMAT].join("\n"),
     user: [
       `Write segment ${n} of ${total}, about: ${topic}.`,
       `A lively, natural conversation with stories, opinions and the odd joke. About 20 to 30 lines, 600 to 800 words. Speakers: "host"${show.guest ? `, "guest"` : ""}.`,
@@ -98,9 +100,9 @@ export function topicPrompt(show: ShowTemplate, pack: LanguagePack, topic: strin
   };
 }
 
-export function outroPrompt(show: ShowTemplate, pack: LanguagePack, callers: string[]): { system: string; user: string } {
+export function outroPrompt(show: ShowTemplate, pack: LanguagePack, callers: string[], style: SpeechStyle = PLAIN): { system: string; user: string } {
   return {
-    system: [...rules(show, pack), cast(show), LINES_FORMAT].join("\n"),
+    system: [...rules(show, pack, style), cast(show), LINES_FORMAT].join("\n"),
     user: [
       `Write the close of the episode.${callers.length ? ` Tonight's callers were: ${callers.join(", ")}.` : ""}`,
       `A short warm recap, a thought to leave listeners with, thanks, and goodnight. About 6 to 10 lines, 120 to 180 words.`,

@@ -138,6 +138,8 @@ export const Settings = z.object({
       /** Empty means "use the language pack's default voice for this engine". */
       voice: z.string().default(""),
       speed: z.number().min(0.5).max(2).default(1),
+      /** How much feeling Chatterbox puts in. Other engines ignore it. */
+      delivery: z.enum(["calm", "natural", "lively"]).default("natural"),
     })
     .prefault({}),
   dj: z

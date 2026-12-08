@@ -203,10 +203,20 @@ export interface HistoryItem {
   album?: string | null;
 }
 
+export interface LibraryVoice {
+  id: string;
+  name: string;
+  kind: "kokoro" | "clip";
+  lang?: string;
+  accent?: string;
+  gender?: "female" | "male";
+  seconds?: number;
+}
+
 export interface Settings {
   station: { name: string; tagline: string; language: string; timezone: string; location: { label: string; latitude: number; longitude: number } | null };
   brain: { provider: string; model: string; baseUrl: string; apiKey: string; temperature: number; dailyTokenBudget: number };
-  voice: { engine: string; voice: string; speed: number };
+  voice: { engine: string; voice: string; speed: number; delivery: "calm" | "natural" | "lively" };
   dj: { name: string; style: string; bio: string; talkEvery: number; maxWords: number; aiPicks: boolean };
   sources: {
     navidrome: { enabled: boolean; url: string; user: string; password: string };
@@ -319,6 +329,19 @@ export function adminApi(password: string) {
     hits: () => a<HitsStatus>("/api/admin/hits"),
     hitsRefresh: (force: boolean) => a<{ started: boolean }>("/api/admin/hits/refresh", { method: "POST", body: JSON.stringify({ force }) }),
     checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
+    voices: () => a<{ kokoro: LibraryVoice[]; clips: LibraryVoice[] }>("/api/admin/voices"),
+    saveClip: (name: string, audio: string) => a<{ id: string; seconds: number }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ audio }) }),
+    deleteClip: (name: string) => a<{ ok: boolean }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "DELETE" }),
+    /** A short sample in the given voice, as a URL the page can play. */
+    previewVoice: async (engine: string, voice: string) => {
+      const res = await fetch("/api/admin/voices/preview", {
+        method: "POST",
+        headers: { authorization: `Bearer ${password}`, "content-type": "application/json" },
+        body: JSON.stringify({ engine, voice }),
+      });
+      if (!res.ok) throw new HttpError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Preview failed (${res.status})`);
+      return URL.createObjectURL(await res.blob());
+    },
     aiTrialStart: () => a<{ ok: boolean }>("/api/admin/ai/engine/trial", { method: "POST" }),
     aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),
     /** The finished test song, as a URL the page can play. */

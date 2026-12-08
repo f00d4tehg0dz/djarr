@@ -147,3 +147,61 @@ def test_chatterbox_down_falls_back_to_kokoro(tmp_path, monkeypatch):
     assert cb.reachable() is False
     with pytest.raises(RuntimeError):
         cb.synthesize(engines.SpeechRequest(text="Hallo", voice="me", lang="de"))
+
+
+def test_sound_cues_only_reach_chatterbox(monkeypatch):
+    from djarr_voice import engines
+
+    seen: list = []
+    monkeypatch.setattr(engines.ENGINES["tone"], "synthesize", lambda req: seen.append(req.text) or b"RIFF")
+    res = client.post("/synthesize", json={"text": "Ha [laugh] okay, here we go [sigh].", "engine": "tone", "voice": "x"})
+    assert res.status_code == 200
+    assert seen[-1] == "Ha okay, here we go ."
+    assert engines.strip_tags("[Clear Throat] Morning!") == "Morning!"
+
+
+def test_voice_library_lists_kokoro_and_your_clips(tmp_path, monkeypatch):
+    import base64
+
+    import numpy as np
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    body = client.get("/voices").json()
+    michael = next(v for v in body["kokoro"] if v["id"] == "am_michael")
+    assert michael == {"id": "am_michael", "name": "Michael", "lang": "en", "accent": "American English", "gender": "male", "kind": "kokoro"}
+    assert {v["lang"] for v in body["kokoro"]} >= {"en", "es", "fr", "ja", "pt", "it", "hi", "zh"}
+    assert body["clips"] == []
+
+    stereo = np.zeros((24000 * 30, 2), dtype=np.float32)
+    wav = engines.float_to_wav(stereo.reshape(-1), 48000)  # 2x frames at 48k mono = 30 s
+    res = client.put("/voices/clips/my-voice", json={"audio": base64.b64encode(wav).decode()})
+    assert res.status_code == 200
+    assert res.json() == {"id": "my-voice", "seconds": 20.0}
+    clips = client.get("/voices").json()["clips"]
+    assert clips == [{"id": "my-voice", "name": "My Voice", "seconds": 20.0, "kind": "clip"}]
+
+    short = engines.float_to_wav(np.zeros(24000, dtype=np.float32), 24000)
+    assert client.put("/voices/clips/short", json={"audio": base64.b64encode(short).decode()}).status_code == 400
+    assert client.put("/voices/clips/Bad%20Name", json={"audio": base64.b64encode(wav).decode()}).status_code == 400
+    assert client.put("/voices/clips/x", json={"audio": base64.b64encode(b"nope").decode()}).status_code == 400
+    assert client.delete("/voices/clips/my-voice").status_code == 200
+    assert client.delete("/voices/clips/my-voice").status_code == 404
+
+
+def test_chatterbox_gets_the_delivery(tmp_path, monkeypatch):
+    import httpx
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs" / "me.wav").write_bytes(b"MYVOICE")
+    cb = engines.ChatterboxEngine(engines.KokoroEngine())
+    cb.url = "http://chatterbox:8030"
+    sent: dict = {}
+    monkeypatch.setattr(engines.httpx, "post", lambda url, json, timeout: sent.update(json) or httpx.Response(200, content=b"OK"))
+    cb.synthesize(engines.SpeechRequest(text="hi [chuckle]", voice="me", lang="en", delivery="lively"))
+    assert sent["delivery"] == "lively"
+    assert sent["text"] == "hi [chuckle]"

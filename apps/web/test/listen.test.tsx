@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Listen, viaThisSite } from "../src/pages/Listen";
+import { Listen, shareLink, viaThisSite } from "../src/pages/Listen";
 import { backend, browserStubs, FakeEventSource, onAir, station } from "./fake";
 
 const LYRICS = "[Verse 1]\nNeon on the water\n\n[Chorus]\nWe are golden";
@@ -217,5 +217,32 @@ describe("stream address", () => {
     expect(viaThisSite("https://192.168.50.80:38480/stream/talk")).toBe("/stream/talk");
     expect(viaThisSite("http://radio.test/stream/radio")).toBe("/stream/radio");
     expect(viaThisSite("https://cdn.example.com/live.mp3")).toBe("https://cdn.example.com/live.mp3");
+  });
+});
+
+describe("share links", () => {
+  it("builds a link straight to a station", () => {
+    expect(shareLink("talk", "https://dj.example.com/?station=radio#x")).toBe("https://dj.example.com/?station=talk");
+    expect(shareLink("radio", "https://dj.example.com/?station=talk")).toBe("https://dj.example.com/");
+  });
+
+  it("opens on the station in the link, and keeps the address in step", async () => {
+    browserStubs();
+    window.history.replaceState(null, "", "/?station=station-2");
+    radio(
+      { stations: [{ slot: 2, name: "Jazz Lounge", description: "Late-night jazz", streamUrl: "http://radio.test/stream/station-2" }] },
+      { "GET /api/stations/now-playing": { items: [] }, "GET /api/stations/2/history": { items: [] } },
+    );
+    render(<Listen />);
+    expect((await screen.findAllByText("Late-night jazz")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("slider", { name: "Stations" })).toHaveAttribute("aria-valuetext", expect.stringContaining("Jazz Lounge"));
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await userEvent.click(screen.getByRole("button", { name: "Share Jazz Lounge" }));
+    expect(writeText).toHaveBeenCalledWith("http://localhost:3000/?station=station-2");
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Test FM,/ }));
+    await waitFor(() => expect(location.search).toBe(""));
+    window.history.replaceState(null, "", "/");
   });
 });

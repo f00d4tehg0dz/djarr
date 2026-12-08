@@ -92,9 +92,14 @@ Then pick **Chatterbox** under Admin → Voice (or per DJ, or per talk show char
 
 How it works:
 
-- English uses Chatterbox Nano (110M). It runs fine on a CPU, a few seconds per DJ link. Every other language uses Chatterbox Multilingual (23 languages), which really wants a GPU.
+- English uses Chatterbox Turbo on a GPU, or Nano (110M) on a CPU, which still only takes a few seconds per DJ link. Every other language uses Chatterbox Multilingual (23 languages), which really wants a GPU.
 - Chatterbox copies a voice from a short clip. By default djarr makes that clip with the Kokoro voice you'd otherwise get (so `am_michael` under Chatterbox sounds like a much more alive `am_michael`). Kokoro has no German, so German DJs start from Kokoro's English voice.
-- Want a specific voice? Drop a clean 10 second WAV in `models/refs/<name>.wav` and set the voice to `<name>`. Only use a voice you've got the right to use, like your own.
+- **Voice library.** Under Admin → Voice there's a library of 54 voices (American, British, Spanish, French, Italian, Brazilian, Japanese, Hindi, Mandarin). Filter them, hit Play to hear one in Chatterbox, hit Use to put it on air.
+- **Your own voices.** The most human sound comes from a real voice. In the library, upload a clip or hit Record and read something for 10 to 20 seconds, like you're on air. Any format the browser can play works; it gets turned into the right kind of WAV. Only use a voice you've got the right to use, like your own or a friend who said yes. (Clips live in `models/refs/` if you'd rather drop WAVs in by hand.)
+- **Delivery.** Calm, natural or lively. Lively puts more acting into it, calm is nice for late nights.
+- **Scripts written for it.** When Chatterbox is on air, the brain writes like people talk (contractions, pauses, the odd "well..."), and in English it can drop in a `[laugh]`, `[chuckle]` or `[sigh]` where it fits. Turbo and Nano actually perform those. Other engines never see them.
+
+![Voice library](assets/screenshots/voice-library.png)
 - If the Chatterbox container is down or still downloading its models, Kokoro reads the line instead, so the DJ never goes quiet. The system check at the top of Admin tells you which one is talking.
 - Chatterbox puts an inaudible watermark in everything it makes. That's Resemble's thing, not mine, and I'm fine with it.
 

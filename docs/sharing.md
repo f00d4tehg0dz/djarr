@@ -4,6 +4,8 @@ Everything a listener needs (player, API, streams) goes through one port on the 
 
 Set `PUBLIC_URL` in `.env` to the address people will actually use, e.g. `https://radio.example.com`. Share links, the QR code and the m3u file all use it.
 
+Want to send someone straight to one station? Hit **Share** at the top of the player (on a phone it opens the share sheet, on a computer it copies the link). The link looks like `https://radio.example.com/?station=talk` and opens the player tuned to that station. The address bar always matches the station you're on, so copying that works too. Station links use the slot (`station-1` … `station-6`, `talk`, `ai`), so they keep working if you rename a station.
+
 ![Sharing](assets/screenshots/admin-sharing.png)
 
 ## Who can listen
