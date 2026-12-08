@@ -28,6 +28,8 @@ const Env = z.object({
   TALK_MOUNT: z.string().default("talk"),
   /** Icecast mount of the AI music channel. */
   AI_MOUNT: z.string().default("ai"),
+  /** Icecast inside the compose network, for the system check's list of live streams. */
+  ICECAST_URL: z.string().default("http://icecast:8000"),
   /** Where listeners fetch the stream from, relative to PUBLIC_URL or absolute. */
   STREAM_URL: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),

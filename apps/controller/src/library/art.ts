@@ -1,3 +1,4 @@
+import { mbFetch } from "./musicbrainz.js";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -153,10 +154,10 @@ export class AlbumArt {
           ? `release:${q(track.album)} AND artist:${q(track.artist)}`
           : `recording:${q(track.title)} AND artist:${q(track.artist)}`;
         const kind = track.album ? "release" : "recording";
-        const res = await (this.deps.fetchImpl ?? fetch)(
-          `https://musicbrainz.org/ws/2/${kind}/?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
-          { headers: { "user-agent": USER_AGENT, accept: "application/json" }, signal: AbortSignal.timeout(15_000) },
-        );
+        const res = await mbFetch(`https://musicbrainz.org/ws/2/${kind}/?query=${encodeURIComponent(query)}&fmt=json&limit=5`, {
+          fetchImpl: this.deps.fetchImpl,
+          gapMs: gap,
+        });
         if (!res.ok) return null;
         const body = (await res.json()) as {
           releases?: { id: string; score?: number }[];
@@ -173,8 +174,6 @@ export class AlbumArt {
       } catch (err) {
         this.deps.log?.(`Album art lookup failed: ${(err as Error).message}`);
         return null;
-      } finally {
-        await new Promise((r) => setTimeout(r, gap));
       }
     });
     this.onlineQueue = run.catch(() => undefined);

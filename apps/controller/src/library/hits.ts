@@ -1,5 +1,6 @@
 import type { Db } from "../db.js";
 import type { SettingsStore } from "../settings.js";
+import { mbFetch } from "./musicbrainz.js";
 
 /**
  * Which songs in the library are the hits.
@@ -24,7 +25,17 @@ export const HIT_THRESHOLD = 0.6;
 
 const NOT_A_HIT =
   /\b(remix|rmx|mix\b|dub\b|live\b|demo|instrumental|interlude|intro\b|outro\b|skit|reprise|acoustic|karaoke|commentary|rehearsal|session|take \d|alt(ernate)? (take|version)|a cappella|acapella|bonus|voice ?memo)\b/i;
-const BEST_OF = /\b(greatest hits|best of|the very best|hits\b|singles\b|essential|anthology|gold\b|number ones|#1s|collection)\b/i;
+const BEST_OF = /\b(greatest hits|best of|the very best|the hits|hits collection|singles collection|the singles|number ones|#1s)\b/i;
+
+/** Album name without editions, so "Album (Deluxe)" and "Album" are one album. */
+export function normAlbum(album: string): string {
+  return album
+    .toLowerCase()
+    .replace(/\s*[([].*?[)\]]\s*/g, " ")
+    .replace(/\b(deluxe|expanded|remaster(ed)?|anniversary|special|bonus|edition|version|super|collector'?s|\d{4})\b/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
 
 /** Lowercase title without brackets, "feat." credits and remaster notes, for matching. */
 export function normTitle(title: string): string {
@@ -56,26 +67,31 @@ interface Row {
 
 /**
  * The offline score for one artist's tracks, from the shape of the library
- * alone. Base 0.4; +0.3 per extra album a song appears on (max +0.45);
+ * alone. Base 0.35; +0.15 per extra album a song appears on (max +0.4);
  * +0.35 on a best-of; 0.05 for remixes, live takes and the like.
  */
 export function localScores(rows: Row[]): Map<number, number> {
   const albumsByTitle = new Map<string, Set<string>>();
   for (const r of rows) {
+    // Remix and live albums don't make the original a hit.
+    if (NOT_A_HIT.test(r.title) || NOT_A_HIT.test(r.album)) continue;
     const k = normTitle(r.title);
     if (!albumsByTitle.has(k)) albumsByTitle.set(k, new Set());
-    albumsByTitle.get(k)!.add(r.album.toLowerCase());
+    albumsByTitle.get(k)!.add(normAlbum(r.album));
   }
+  // A song that made a best-of is a hit on its original album too.
+  const onBestOf = new Set(rows.filter((r) => BEST_OF.test(r.album) && !NOT_A_HIT.test(r.title)).map((r) => normTitle(r.title)));
   const out = new Map<number, number>();
   for (const r of rows) {
     if (NOT_A_HIT.test(r.title) || NOT_A_HIT.test(r.album)) {
       out.set(r.id, 0.05);
       continue;
     }
-    let score = 0.4;
-    const albums = albumsByTitle.get(normTitle(r.title))!.size;
-    score += Math.min(0.45, (albums - 1) * 0.3);
-    if (BEST_OF.test(r.album)) score += 0.35;
+    // Alone, a song on two albums is a maybe; on three, or on a best-of, it's a hit.
+    let score = 0.35;
+    const albums = albumsByTitle.get(normTitle(r.title))?.size ?? 1;
+    score += Math.min(0.4, (albums - 1) * 0.15);
+    if (onBestOf.has(normTitle(r.title))) score += 0.35;
     out.set(r.id, Math.min(1, score));
   }
   return out;
@@ -163,7 +179,7 @@ export class HitsService {
         for (const r of a.rows) {
           // Online data wins, but a song on a best-of or several albums keeps some credit.
           const l = local.get(r.id)!;
-          const score = online ? Math.max(online.get(r.id)!, l >= 0.75 ? l - 0.1 : 0) : l;
+          const score = online ? Math.max(online.get(r.id)!, l >= HIT_THRESHOLD ? l - 0.05 : 0) : l;
           update.run(Math.round(score * 100) / 100, r.id);
         }
       }
@@ -252,9 +268,12 @@ export class HitsService {
 
   /** The MusicBrainz id for an artist name, if there's a confident match. */
   async artistMbid(name: string): Promise<string | null> {
-    const body = (await this.get(
-      `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(`artist:"${name.replace(/"/g, "")}"`)}&fmt=json&limit=5`,
-    )) as { artists?: { id: string; name: string; score?: number; aliases?: { name: string }[] }[] } | null;
+    const res = await mbFetch(`https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(`artist:"${name.replace(/"/g, "")}"`)}&fmt=json&limit=5`, {
+      fetchImpl: this.deps.fetchImpl,
+      gapMs: this.deps.gapMs ?? 1100,
+    });
+    if (!res.ok) throw new Error(`musicbrainz.org answered ${res.status}`);
+    const body = (await res.json()) as { artists?: { id: string; name: string; score?: number; aliases?: { name: string }[] }[] } | null;
     const want = normArtist(name);
     const match = (body?.artists ?? []).find(
       (x) => (x.score ?? 0) >= 90 && (normArtist(x.name) === want || (x.aliases ?? []).some((al) => normArtist(al.name) === want)),
