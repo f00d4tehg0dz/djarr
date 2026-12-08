@@ -48,6 +48,14 @@ export interface AiMusic {
 
 export type SongStatus = "brief" | "rendering" | "ready" | "failed";
 
+export interface EngineTrial {
+  state: "idle" | "running" | "failed" | "done";
+  step?: string;
+  error?: string;
+  seconds?: number;
+  elapsed?: number;
+}
+
 export interface AiPlaylist {
   id: number;
   label: string;
@@ -278,6 +286,14 @@ export function adminApi(password: string) {
     aiRenderNow: (on: boolean) => a<{ renderNow: boolean }>("/api/admin/ai/render-now", { method: "POST", body: JSON.stringify({ on }) }),
     aiDeleteSong: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/songs/${id}`, { method: "DELETE" }),
     aiTestEngine: () => a<{ ok: boolean }>("/api/admin/ai/engine/test", { method: "POST" }),
+    aiTrialStart: () => a<{ ok: boolean }>("/api/admin/ai/engine/trial", { method: "POST" }),
+    aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),
+    /** The finished test song, as a URL the page can play. */
+    aiTrialAudio: async () => {
+      const res = await fetch("/api/admin/ai/engine/trial.mp3", { headers: { authorization: `Bearer ${password}` } });
+      if (!res.ok) throw new HttpError(res.status, "No test song yet.");
+      return URL.createObjectURL(await res.blob());
+    },
     backups: () => a<{ items: { name: string; bytes: number; createdAt: string }[] }>("/api/admin/backups"),
     /** Download a backup file (fresh when no name is given) and hand it to the browser. */
     downloadBackup: async (name?: string) => {

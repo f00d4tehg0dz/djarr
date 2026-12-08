@@ -1,3 +1,4 @@
+import { vocalLanguage } from "../aimusic/engine.js";
 import { timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -284,6 +285,17 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     });
 
     admin.post("/api/admin/ai/engine/test", async () => ({ ok: await app.aiMusic.engine().health() }));
+    // A short test song, start to finish, to see whether (and why not) the engine works.
+    admin.post("/api/admin/ai/engine/trial", async (_req, reply) => {
+      const lang = vocalLanguage(app.settings.get().station.language);
+      return app.engineTrial.start(lang) ? { ok: true } : reply.code(409).send({ error: "A test song is already being made." });
+    });
+    admin.get("/api/admin/ai/engine/trial", async () => app.engineTrial.view());
+    admin.get("/api/admin/ai/engine/trial.mp3", async (_req, reply) => {
+      const c = app.engineTrial.current;
+      if (c.state !== "done") return reply.code(404).send({ error: "No test song yet." });
+      return reply.type("audio/mpeg").header("cache-control", "no-store").send(Buffer.from(c.audio));
+    });
 
     admin.get("/api/admin/requests", async () => ({ items: app.requests.recent(50) }));
 
