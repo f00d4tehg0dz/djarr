@@ -105,6 +105,8 @@ Don't want to write a show from scratch? **Add a show from a template** opens a 
 | Under the Hood | Call-in car help from two bickering sibling mechanics | Talk-heavy |
 | After Hours | Late-night love and relationship call-in, a comedian and a doctor | Talk-heavy |
 
+Every template comes with voices picked for its cast. With Chatterbox on (or Kokoro on an English station) they're already set when you add the show. Each character has a voice dropdown with a ▶ Play button, so you can audition and swap them before you save. DJ personas get the same picker.
+
 Add one, tweak the names and premise if you like, save, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
 
 **Music between segments** sets the talk/music mix. "Enough to fill" pads the episode out to the show's length with songs (mostly music). "1 song per break" keeps it talky; the episode just ends early and the channel carries on with reruns or music. "None" is straight talk.

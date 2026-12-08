@@ -45,6 +45,29 @@ describe("show templates", () => {
     const res = await t.server.inject({ url: "/api/admin/talk/templates", headers: { authorization: "Bearer pw" } });
     expect(res.json().items.length).toBe(SHOW_PRESETS.length);
   });
+
+  it("each come with voices that suit the cast, a different one for each character", () => {
+    for (const p of SHOW_PRESETS) {
+      expect(p.voices.host, p.show.id).toMatch(/^[ab][fm]_[a-z]+$/);
+      expect(Boolean(p.voices.guest), p.show.id).toBe(Boolean(p.show.guest));
+      expect(p.voices.guest, p.show.id).not.toBe(p.voices.host);
+    }
+  });
+
+  it("arrive with those voices set when Chatterbox is on, and as they were otherwise", async () => {
+    const t = await talkStation({ brain: true });
+    const get = async () => (await t.server.inject({ url: "/api/admin/talk/templates", headers: { authorization: "Bearer pw" } })).json().items as typeof SHOW_PRESETS;
+    t.app.settings.update({ voice: { engine: "piper" } });
+    expect((await get())[0]!.show.host).toMatchObject({ voiceEngine: "", voice: "" });
+    t.app.settings.update({ voice: { engine: "chatterbox" }, station: { language: "es" } });
+    const hood = (await get()).find((p) => p.show.id === "under-the-hood")!;
+    expect(hood.show.host).toMatchObject({ name: "Vin", voiceEngine: "chatterbox", voice: "am_fenrir" });
+    expect(hood.show.guest).toMatchObject({ name: "Rosie", voiceEngine: "chatterbox", voice: "af_sky" });
+    // Kokoro's recommended voices are English, so a Spanish Kokoro station keeps its own.
+    t.app.settings.update({ voice: { engine: "kokoro" } });
+    expect((await get())[0]!.show.host.voice).toBe("");
+    expect(SHOW_PRESETS[0]!.show.host.voice).toBe("");
+  });
 });
 
 describe("talk schedule", () => {

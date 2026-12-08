@@ -216,3 +216,104 @@ function ClipUpload({ admin, onSaved }: { admin: AdminApi; onSaved: (id: string)
     </details>
   );
 }
+
+export type VoiceLibraryList = { kokoro: LibraryVoice[]; clips: LibraryVoice[] };
+
+const ENGINE_NAMES: Record<string, string> = { chatterbox: "Chatterbox", kokoro: "Kokoro", piper: "Piper", tone: "Test tone", none: "No voice" };
+
+/**
+ * Pick an engine and a voice from dropdowns, and hear it. Used for talk show
+ * characters and DJ personas. Empty engine/voice means "same as the station".
+ */
+export function VoicePick(props: {
+  label: string;
+  engine: string;
+  voice: string;
+  stationEngine: string;
+  library: VoiceLibraryList | null;
+  admin: AdminApi;
+  onChange: (v: { voiceEngine: string; voice: string }) => void;
+}) {
+  const { label, engine, voice, stationEngine, library, admin, onChange } = props;
+  const effective = engine || stationEngine;
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [error, setError] = useState("");
+  const player = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => () => player.current?.pause(), []);
+
+  const usesLibrary = effective === "chatterbox" || effective === "kokoro";
+  const kokoro = library?.kokoro ?? [];
+  const groups = [...new Set(kokoro.map((v) => v.accent!))];
+  // A voice typed in by hand (or from an older version) still shows up.
+  const known = voice === "" || kokoro.some((v) => v.id === voice) || (library?.clips ?? []).some((v) => v.id === voice);
+
+  async function play() {
+    player.current?.pause();
+    setState("loading");
+    try {
+      const url = await admin.previewVoice(effective, voice);
+      const audio = new Audio(url);
+      player.current = audio;
+      await audio.play().catch(() => undefined);
+      setState("idle");
+    } catch (e) {
+      setError((e as Error).message);
+      setState("error");
+    }
+  }
+
+  return (
+    <div className="voice-pick">
+      <label className="field">
+        <span>{label}: voice engine</span>
+        <select value={engine} onChange={(e) => onChange({ voiceEngine: e.target.value, voice: "" })}>
+          <option value="">Same as the station ({ENGINE_NAMES[stationEngine] ?? stationEngine})</option>
+          <option value="chatterbox">Chatterbox</option>
+          <option value="kokoro">Kokoro</option>
+          <option value="piper">Piper</option>
+        </select>
+      </label>
+      <div className="voice-pick-row">
+        {usesLibrary && library ? (
+          <label className="field">
+            <span>{label}: voice</span>
+            <select value={voice} onChange={(e) => onChange({ voiceEngine: engine, voice: e.target.value })}>
+              <option value="">Default for the language</option>
+              {!known && <option value={voice}>{voice}</option>}
+              {effective === "chatterbox" && library.clips.length > 0 && (
+                <optgroup label="Your clips">
+                  {library.clips.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {groups.map((g) => (
+                <optgroup key={g} label={g}>
+                  {kokoro
+                    .filter((v) => v.accent === g)
+                    .map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} ({v.gender})
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="field">
+            <span>{label}: voice</span>
+            <input value={voice} placeholder={effective === "piper" ? "e.g. en_GB-alan-medium" : "e.g. am_michael"} onChange={(e) => onChange({ voiceEngine: engine, voice: e.target.value })} />
+          </label>
+        )}
+        <button type="button" className="voice-play" onClick={() => void play()} disabled={state === "loading" || effective === "none"} aria-label={`Play ${label.toLowerCase()} voice`}>
+          {state === "loading" ? "…" : "▶ Play"}
+        </button>
+      </div>
+      {state === "loading" && effective === "chatterbox" && <small className="muted">Rendering with Chatterbox… the first one can take a while.</small>}
+      {state === "error" && <small className="bad">{error}</small>}
+    </div>
+  );
+}
