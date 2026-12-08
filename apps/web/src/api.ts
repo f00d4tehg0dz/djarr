@@ -54,6 +54,8 @@ export interface ShowPreset {
   blurb: string;
   mix: string;
   show: ShowTemplate;
+  /** Recommended voices for the cast (Kokoro voice ids; Chatterbox copies them). */
+  voices?: { host: string; guest?: string };
 }
 
 export interface HitsStatus {

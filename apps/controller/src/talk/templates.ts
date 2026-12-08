@@ -7,6 +7,11 @@ export interface ShowPreset {
   /** "Talk-heavy", "Balanced" or "Music-heavy", for the gallery. */
   mix: string;
   show: ShowTemplate;
+  /**
+   * Voices picked to suit the cast (Kokoro voice ids). With Chatterbox they're
+   * the voices it copies, in any language; with Kokoro they're English only.
+   */
+  voices: { host: string; guest?: string };
 }
 
 const cast = (name: string, description: string): Character => ({ name, description, voiceEngine: "", voice: "" });
@@ -20,6 +25,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
     blurb: "Late-night call-in advice: invented callers with everyday dilemmas, a warm host and a calm counsellor.",
     mix: "Balanced",
     show: CALL_IN_SHOW,
+    voices: { host: "am_michael", guest: "bf_emma" },
   },
   {
     blurb: "Two night-owl hosts riff on small questions of modern life. Easy company for the small hours.",
@@ -40,6 +46,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 1,
       disclaimer: true,
     },
+    voices: { host: "am_eric", guest: "af_bella" },
   },
   {
     blurb: "A curious host and a fictional physicist explain the science hiding in everyday things.",
@@ -60,6 +67,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 2,
       disclaimer: true,
     },
+    voices: { host: "bm_lewis", guest: "bf_alice" },
   },
   {
     blurb: "A host and a fictional record-shop owner talk genres, eras and how great songs are built.",
@@ -80,6 +88,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: null,
       disclaimer: false,
     },
+    voices: { host: "af_sarah", guest: "bm_george" },
   },
   {
     blurb: "Call-in DIY help: invented callers with leaky taps and wobbly shelves, and a fictional handywoman.",
@@ -100,6 +109,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 2,
       disclaimer: true,
     },
+    voices: { host: "am_liam", guest: "bf_lily" },
   },
   {
     blurb: "Call-in cooking questions with a fictional chef: substitutions, rescues and weeknight ideas.",
@@ -120,6 +130,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 2,
       disclaimer: true,
     },
+    voices: { host: "af_heart", guest: "am_adam" },
   },
   {
     blurb: "Original spooky stories and folklore-style legends, told by a campfire narrator. Fiction, clearly.",
@@ -140,6 +151,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 1,
       disclaimer: true,
     },
+    voices: { host: "bf_isabella", guest: "am_puck" },
   },
   {
     blurb: "Language nerds dig into word origins, idioms and why we say the odd things we say.",
@@ -160,6 +172,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 1,
       disclaimer: false,
     },
+    voices: { host: "af_kore", guest: "bm_fable" },
   },
   {
     blurb: "Sports talk without the scores: classic debates, tactics and what makes a great team. Evergreen, no fake results.",
@@ -180,6 +193,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 2,
       disclaimer: false,
     },
+    voices: { host: "am_onyx", guest: "af_river" },
   },
   {
     blurb: "Two sibling mechanics take calls about weird car noises, roast each other, and laugh at their own jokes.",
@@ -203,6 +217,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 1,
       disclaimer: true,
     },
+    voices: { host: "am_fenrir", guest: "af_sky" },
   },
   {
     blurb: "After-midnight love and relationship call-in with a wisecracking comedian and a straight-talking doctor.",
@@ -226,6 +241,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: 1,
       disclaimer: true,
     },
+    voices: { host: "am_echo", guest: "af_nova" },
   },
   {
     blurb: "A one-host chill hour: short reflections between plenty of music. Light on the brain, easy on a CPU.",
@@ -246,5 +262,24 @@ export const SHOW_PRESETS: ShowPreset[] = [
       songsPerBreak: null,
       disclaimer: false,
     },
+    voices: { host: "bm_daniel" },
   },
 ];
+
+/**
+ * The gallery as the console sees it: with Chatterbox (or Kokoro on an
+ * English station) the cast comes with their recommended voices already set.
+ */
+export function presetsFor(engine: string, language: string): ShowPreset[] {
+  const english = language.toLowerCase().split("-")[0] === "en";
+  const use = engine === "chatterbox" ? "chatterbox" : engine === "kokoro" && english ? "kokoro" : null;
+  if (!use) return SHOW_PRESETS;
+  return SHOW_PRESETS.map((p) => ({
+    ...p,
+    show: {
+      ...p.show,
+      host: { ...p.show.host, voiceEngine: use, voice: p.voices.host },
+      guest: p.show.guest && p.voices.guest ? { ...p.show.guest, voiceEngine: use, voice: p.voices.guest } : p.show.guest,
+    },
+  }));
+}

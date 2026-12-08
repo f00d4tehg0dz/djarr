@@ -310,3 +310,6 @@ code { font-size: .85em; word-break: break-all; }
 .clip-upload { margin-top: .8rem; padding: .7rem .8rem; border: 1px dashed var(--line); border-radius: .7rem; }
 .clip-upload summary { cursor: pointer; font-weight: 650; }
 .clip-upload .row { gap: .5rem; align-items: center; margin-bottom: .6rem; }
+.voice-pick-row { display: flex; gap: .5rem; align-items: flex-end; }
+.voice-pick-row .field { flex: 1 1 auto; }
+.voice-play { flex: 0 0 auto; margin-bottom: .8rem; padding: .55rem .8rem; }

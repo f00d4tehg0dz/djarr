@@ -1,4 +1,4 @@
-import { SHOW_PRESETS } from "../talk/templates.js";
+import { presetsFor } from "../talk/templates.js";
 import { runChecks } from "../checks.js";
 import { vocalLanguage } from "../aimusic/engine.js";
 import { timingSafeEqual } from "node:crypto";
@@ -195,7 +195,10 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     });
 
     // Talk channel: episodes and production.
-    admin.get("/api/admin/talk/templates", async () => ({ items: SHOW_PRESETS }));
+    admin.get("/api/admin/talk/templates", async () => {
+      const s = app.settings.get();
+      return { items: presetsFor(s.voice.engine, s.station.language) };
+    });
     admin.get("/api/admin/talk/episodes", async () => ({
       producing: app.producer.producing,
       airing: app.talk.nowAiring(),

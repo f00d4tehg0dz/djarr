@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Headline, Persona, Slot } from "../api";
 import type { SectionProps } from "./sections";
 import { Area, Check, ListField, Num, Select, Text } from "./fields";
+import { VoicePick, type VoiceLibraryList } from "./voices";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -16,6 +17,8 @@ function slug(name: string, taken: string[]): string {
 export function ShowsSection({ s, put, admin }: SectionProps) {
   const [onAir, setOnAir] = useState<{ name: string; show: string | null } | null>(null);
   useEffect(() => void admin.onAirHost().then(setOnAir).catch(() => undefined), [admin]);
+  const [library, setLibrary] = useState<VoiceLibraryList | null>(null);
+  useEffect(() => void admin.voices().then(setLibrary).catch(() => undefined), [admin]);
   const personas = s.personas;
   const schedule = s.schedule;
   const updatePersona = (i: number, patch: Partial<Persona>) => put("personas", personas.map((p, j) => (j === i ? { ...p, ...patch } : p)));
@@ -39,18 +42,15 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
           <Area label="Style (how they talk on air)" value={p.style} onChange={(style) => updatePersona(i, { style })} />
           <Text label="Bio (shown to listeners)" value={p.bio ?? ""} placeholder={p.style} onChange={(bio) => updatePersona(i, { bio })} />
           <div className="grid2">
-            <Select
-              label="Voice engine"
-              value={p.voiceEngine}
-              onChange={(voiceEngine) => updatePersona(i, { voiceEngine })}
-              options={[
-                { value: "", label: "Same as the station" },
-                { value: "chatterbox", label: "Chatterbox" },
-                { value: "kokoro", label: "Kokoro" },
-                { value: "piper", label: "Piper" },
-              ]}
+            <VoicePick
+              label="Voice"
+              engine={p.voiceEngine}
+              voice={p.voice}
+              stationEngine={s.voice.engine}
+              library={library}
+              admin={admin}
+              onChange={({ voiceEngine, voice }) => updatePersona(i, { voiceEngine: voiceEngine as Persona["voiceEngine"], voice })}
             />
-            <Text label="Voice" value={p.voice} placeholder="e.g. am_michael or en_GB-alan-medium" onChange={(voice) => updatePersona(i, { voice })} />
             <Num label="Talk before every Nth song (0 = station default)" min={0} max={20} value={p.talkEvery} onChange={(talkEvery) => updatePersona(i, { talkEvery })} />
           </div>
           <button onClick={() => {

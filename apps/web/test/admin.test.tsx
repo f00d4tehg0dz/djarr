@@ -243,4 +243,41 @@ describe("hits", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(c.saved().voice).toMatchObject({ engine: "chatterbox", voice: "adrian", delivery: "lively" }));
   });
+
+  it("adds a template with its Chatterbox voices picked, and plays a character's voice", async () => {
+    browserStubs();
+    const previews: unknown[] = [];
+    const show = settings().talk.shows[0]!;
+    const hood = { ...show, id: "under-the-hood", title: "Under the Hood", host: { ...show.host, name: "Vin" }, guest: { ...show.guest!, name: "Rosie" } };
+    const c = controller(settings({ voice: { engine: "chatterbox" }, talk: { enabled: true, shows: [] } }), {
+      "GET /api/admin/talk/episodes": { producing: false, airing: null, items: [] },
+      "GET /api/admin/talk/templates": { items: [{ blurb: "Car calls", mix: "Talk-heavy", show: hood, voices: { host: "am_fenrir", guest: "af_sky" } }] },
+      "GET /api/admin/voices": {
+        kokoro: [
+          { id: "am_fenrir", name: "Fenrir", lang: "en", accent: "American English", gender: "male", kind: "kokoro" },
+          { id: "af_sky", name: "Sky", lang: "en", accent: "American English", gender: "female", kind: "kokoro" },
+          { id: "bm_george", name: "George", lang: "en", accent: "British English", gender: "male", kind: "kokoro" },
+        ],
+        clips: [],
+      },
+      "POST /api/admin/voices/preview": (body: unknown) => {
+        previews.push(body);
+        return new Response(new Uint8Array([82, 73, 70, 70]), { headers: { "content-type": "audio/wav" } });
+      },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Talk channel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add a show from a template" }));
+    expect(await screen.findByText("Voices: Fenrir & Sky")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    const hostVoice = (await screen.findByLabelText("Host: voice")) as HTMLSelectElement;
+    expect(hostVoice.value).toBe("am_fenrir");
+    expect((screen.getByLabelText("Second voice: voice") as HTMLSelectElement).value).toBe("af_sky");
+    await userEvent.selectOptions(hostVoice, "bm_george");
+    await userEvent.click(screen.getByRole("button", { name: "Play host voice" }));
+    await waitFor(() => expect(previews).toEqual([{ engine: "chatterbox", voice: "bm_george" }]));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(c.saved().talk.shows[0]!.host).toMatchObject({ name: "Vin", voiceEngine: "chatterbox", voice: "bm_george" }));
+  });
 });

@@ -2,19 +2,38 @@ import { useCallback, useEffect, useState } from "react";
 import type { EpisodeSummary, ShowPreset, ShowTemplate, TalkCharacter } from "../api";
 import type { SectionProps } from "./sections";
 import { Area, Check, ListField, Num, Select, Text } from "./fields";
+import { VoicePick, type VoiceLibraryList } from "./voices";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function CharacterFields({ label, c, onChange }: { label: string; c: TalkCharacter; onChange: (c: TalkCharacter) => void }) {
+function CharacterFields({ label, c, onChange, voicePick }: { label: string; c: TalkCharacter; onChange: (c: TalkCharacter) => void; voicePick: PickProps }) {
   return (
     <>
-      <div className="grid2">
-        <Text label={`${label}: name`} value={c.name} onChange={(name) => onChange({ ...c, name })} />
-        <Text label={`${label}: voice (optional)`} value={c.voice} placeholder="e.g. am_michael" onChange={(voice) => onChange({ ...c, voice })} />
-      </div>
+      <Text label={`${label}: name`} value={c.name} onChange={(name) => onChange({ ...c, name })} />
+      <VoicePick
+        label={label}
+        engine={c.voiceEngine}
+        voice={c.voice}
+        {...voicePick}
+        onChange={({ voiceEngine, voice }) => onChange({ ...c, voiceEngine: voiceEngine as TalkCharacter["voiceEngine"], voice })}
+      />
       <Area label={`${label}: who they are`} value={c.description} onChange={(description) => onChange({ ...c, description })} />
     </>
   );
+}
+
+type PickProps = { stationEngine: string; library: VoiceLibraryList | null; admin: SectionProps["admin"] };
+
+/** A template's cast with its recommended voices, when the station's engine can use them. */
+export function withVoices(p: ShowPreset, engine: string, language: string): ShowTemplate {
+  const english = language.toLowerCase().split("-")[0] === "en";
+  const use = engine === "chatterbox" ? "chatterbox" : engine === "kokoro" && english ? "kokoro" : null;
+  if (!use || !p.voices) return p.show;
+  return {
+    ...p.show,
+    host: { ...p.show.host, voiceEngine: use, voice: p.voices.host },
+    guest: p.show.guest && p.voices.guest ? { ...p.show.guest, voiceEngine: use, voice: p.voices.guest } : p.show.guest,
+  };
 }
 
 /** The talk channel: shows, the weekly schedule, and episodes. */
@@ -23,6 +42,9 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
   const [episodes, setEpisodes] = useState<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [presets, setPresets] = useState<ShowPreset[]>([]);
+  const [library, setLibrary] = useState<VoiceLibraryList | null>(null);
+  useEffect(() => void admin.voices().then(setLibrary).catch(() => undefined), [admin]);
+  const voicePick: PickProps = { stationEngine: s.voice.engine, library, admin };
   const [gallery, setGallery] = useState(false);
   const [pasting, setPasting] = useState<string | null>(null);
   const [showMsg, setShowMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -111,9 +133,9 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
           </div>
           <Area label="Premise" value={show.premise} onChange={(premise) => updateShow(i, { premise })} />
           <ListField label="Topics (comma-separated)" value={show.topics} onChange={(topics) => updateShow(i, { topics })} />
-          <CharacterFields label="Host" c={show.host} onChange={(host) => updateShow(i, { host })} />
+          <CharacterFields label="Host" c={show.host} voicePick={voicePick} onChange={(host) => updateShow(i, { host })} />
           <Check label="Second voice (resident expert or co-host)" value={show.guest !== null} onChange={(on) => updateShow(i, { guest: on ? { name: "Guest", description: "", voiceEngine: "", voice: "" } : null })} />
-          {show.guest && <CharacterFields label="Second voice" c={show.guest} onChange={(guest) => updateShow(i, { guest })} />}
+          {show.guest && <CharacterFields label="Second voice" c={show.guest} voicePick={voicePick} onChange={(guest) => updateShow(i, { guest })} />}
           <Select
             label="Music between segments"
             value={!show.musicBreaks ? "none" : show.songsPerBreak === null ? "fill" : String(show.songsPerBreak)}
@@ -183,7 +205,21 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
                 {p.show.format === "call-in" ? "Call-in" : "Conversation"} · {p.show.durationMinutes} min · {p.show.host.name}
                 {p.show.guest ? ` & ${p.show.guest.name}` : ""}
               </div>
-              <button onClick={() => addShow(p.show)}>{talk.shows.some((x) => x.id === p.show.id) ? "Add another" : "Add"}</button>
+              {(() => {
+                const ready = withVoices(p, s.voice.engine, s.station.language);
+                const v = (id: string) => library?.kokoro.find((x) => x.id === id)?.name ?? id;
+                return (
+                  <>
+                    {ready.host.voice && (
+                      <div className="muted" style={{ fontSize: ".85em", marginBottom: ".6rem" }}>
+                        Voices: {v(ready.host.voice)}
+                        {ready.guest?.voice ? ` & ${v(ready.guest.voice)}` : ""}
+                      </div>
+                    )}
+                    <button onClick={() => addShow(ready)}>{talk.shows.some((x) => x.id === p.show.id) ? "Add another" : "Add"}</button>
+                  </>
+                );
+              })()}
             </div>
           ))}
         </div>
