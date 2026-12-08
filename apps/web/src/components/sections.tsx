@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import type { AdminApi, Settings } from "../api";
 import { Area, Check, Num, Select, Text } from "./fields";
 import { HitsSection } from "./hits";
+import { VoiceLibrary } from "./voices";
 
 export interface SectionProps {
   s: Settings;
@@ -134,8 +135,9 @@ export function BrainSection({ s, set, admin }: SectionProps) {
   );
 }
 
-export function VoiceSection({ s, set }: SectionProps) {
+export function VoiceSection({ s, set, admin }: SectionProps) {
   return (
+    <>
     <div className="grid2">
       <Select
         label="Voice engine"
@@ -155,7 +157,21 @@ export function VoiceSection({ s, set }: SectionProps) {
         placeholder={s.voice.engine === "chatterbox" ? "a Kokoro voice like am_michael, or a clip in models/refs" : "af_heart or en_US-lessac-medium"}
       />
       <Num label="Speed" min={0.5} max={2} step={0.05} value={s.voice.speed} onChange={(speed) => set("voice", { speed })} />
+      {s.voice.engine === "chatterbox" && (
+        <Select
+          label="Delivery"
+          value={s.voice.delivery ?? "natural"}
+          onChange={(delivery) => set("voice", { delivery: delivery as Settings["voice"]["delivery"] })}
+          options={[
+            { value: "calm", label: "Calm (late night, easy listening)" },
+            { value: "natural", label: "Natural" },
+            { value: "lively", label: "Lively (more feeling, more acting)" },
+          ]}
+        />
+      )}
     </div>
+    {s.voice.engine !== "none" && s.voice.engine !== "tone" && <VoiceLibrary s={s} set={set} admin={admin} />}
+    </>
   );
 }
 

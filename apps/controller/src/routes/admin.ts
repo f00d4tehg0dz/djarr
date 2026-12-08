@@ -11,7 +11,8 @@ import type { App } from "../app.js";
 import { listenerKey } from "../access.js";
 import { tokensUsedToday } from "../brain/budget.js";
 import type { SettingsPatch } from "../settings.js";
-import { languagePack } from "../i18n.js";
+import { fill, languagePack } from "../i18n.js";
+import { chooseVoice } from "../voice.js";
 import { backupTo, stageRestore } from "../backup.js";
 import { SCHEMA_VERSION } from "../db.js";
 import { stationPool } from "../stations/loop.js";
@@ -316,6 +317,58 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       if (c.state !== "done") return reply.code(404).send({ error: "No test song yet." });
       const type = { mp3: "audio/mpeg", flac: "audio/flac", wav: "audio/wav" }[app.engineTrial.format] ?? "application/octet-stream";
       return reply.type(type).header("cache-control", "no-store").send(Buffer.from(c.audio));
+    });
+
+    // The voice library: Kokoro's voices and your own clips (for Chatterbox), with previews.
+    const voiceUrl = (path: string) => `${app.config.VOICE_URL.replace(/\/$/, "")}${path}`;
+    const voiceError = async (res: Response) => {
+      const body = (await res.json().catch(() => ({}))) as { detail?: string };
+      return typeof body.detail === "string" ? body.detail : `The voice service answered ${res.status}.`;
+    };
+
+    admin.get("/api/admin/voices", async (_req, reply) => {
+      try {
+        const res = await app.fetchImpl(voiceUrl("/voices"), { signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return reply.code(502).send({ error: await voiceError(res) });
+        return await res.json();
+      } catch (err) {
+        return reply.code(502).send({ error: `Can't reach the voice service: ${(err as Error).message}` });
+      }
+    });
+
+    admin.put<{ Params: { name: string }; Body: { audio?: string } }>("/api/admin/voices/clips/:name", { bodyLimit: 12 * 1024 * 1024 }, async (req, reply) => {
+      const res = await app.fetchImpl(voiceUrl(`/voices/clips/${encodeURIComponent(req.params.name)}`), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ audio: req.body?.audio ?? "" }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) return reply.code(res.status === 422 ? 400 : res.status).send({ error: await voiceError(res) });
+      return await res.json();
+    });
+
+    admin.delete<{ Params: { name: string } }>("/api/admin/voices/clips/:name", async (req, reply) => {
+      const res = await app.fetchImpl(voiceUrl(`/voices/clips/${encodeURIComponent(req.params.name)}`), { method: "DELETE", signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return reply.code(res.status).send({ error: await voiceError(res) });
+      return { ok: true };
+    });
+
+    admin.post<{ Body: { engine?: string; voice?: string; text?: string } }>("/api/admin/voices/preview", async (req, reply) => {
+      const s = app.settings.get();
+      const pack = languagePack(s.station.language);
+      const engine = (req.body?.engine || s.voice.engine) as "piper" | "kokoro" | "chatterbox" | "tone" | "none";
+      if (engine === "none") return reply.code(400).send({ error: "Pick a voice engine first." });
+      const voice = req.body?.voice || chooseVoice({ ...s.voice, engine, voice: "" }, pack)?.voice;
+      if (!voice) return reply.code(400).send({ error: "That engine has no voice for this language." });
+      const text =
+        req.body?.text?.trim().slice(0, 400) ||
+        `${fill(pack.phrases.ident, { station: s.station.name })} ${fill(pack.phrases.intro, { title: "Golden Hour", artist: "The Night Owls" })}`;
+      try {
+        const audio = await app.voice.synthesize(text, { engine, voice, lang: pack.code }, s.voice.speed);
+        return reply.type("audio/wav").header("cache-control", "no-store").send(Buffer.from(audio));
+      } catch (err) {
+        return reply.code(502).send({ error: (err as Error).message });
+      }
     });
 
     admin.get("/api/admin/requests", async () => ({ items: app.requests.recent(50) }));

@@ -70,6 +70,7 @@ export function whoIsOnAir(s: Settings, now: Date): OnAir {
         engine: p.voiceEngine || s.voice.engine,
         voice: p.voiceEngine || p.voice ? p.voice : s.voice.voice,
         speed: s.voice.speed,
+        delivery: s.voice.delivery,
       },
       talkEvery: p.talkEvery || s.dj.talkEvery,
       genres: p.genres,

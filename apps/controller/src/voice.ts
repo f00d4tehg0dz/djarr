@@ -33,6 +33,8 @@ export class VoiceClient {
     private baseUrl: string,
     private clipsDir: string,
     private fetchImpl: typeof fetch = fetch,
+    /** Chatterbox's delivery (calm, natural, lively), read on every call so a settings change applies at once. */
+    private delivery: () => string = () => "natural",
   ) {}
 
   /** Render text to a WAV in the shared clips folder and return its path. */
@@ -65,6 +67,7 @@ export class VoiceClient {
         voice: choice.voice,
         lang: choice.lang,
         speed,
+        delivery: this.delivery(),
         ...(opts?.bed ? { bed: opts.bed, bed_level_db: opts.bedLevelDb ?? -18 } : {}),
       }),
       // Chatterbox on a CPU, or its first model download, can take a while.

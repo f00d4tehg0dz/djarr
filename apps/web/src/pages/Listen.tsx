@@ -44,7 +44,9 @@ export function Listen() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(false);
-  const [channel, setChannel] = useState<Channel>(() => localStorage.getItem("djarr_channel") ?? "radio");
+  // A shared link (?station=talk) wins over the station you listened to last.
+  const [channel, setChannel] = useState<Channel>(() => linkedChannel() ?? localStorage.getItem("djarr_channel") ?? "radio");
+  const [copied, setCopied] = useState(false);
   const [talkOnAir, setTalkOnAir] = useState<OnAir | null>(null);
   const [aiOnAir, setAiOnAir] = useState<OnAir | null>(null);
   const [stationOnAir, setStationOnAir] = useState<Record<number, OnAir>>({});
@@ -52,6 +54,14 @@ export function Listen() {
   const [muted, setMuted] = useState(() => localStorage.getItem("djarr_muted") === "1");
   const audio = useRef<HTMLAudioElement>(null);
   const t = strings(station?.language ?? navigator.language);
+
+  // Keep the address bar pointing at this station, so copying it shares it.
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (channel === "radio") url.searchParams.delete("station");
+    else url.searchParams.set("station", channel);
+    if (url.href !== location.href) window.history.replaceState(window.history.state, "", url);
+  }, [channel]);
 
   const refresh = useCallback(async () => {
     try {
@@ -184,6 +194,19 @@ export function Listen() {
     } else play(channel);
   }
 
+  /** Share a link straight to the station that's on. */
+  async function share() {
+    const url = shareLink(channel);
+    const title = station ? channelName(station, channel) : document.title;
+    if (navigator.share) {
+      await navigator.share({ title, url }).catch(() => undefined);
+      return;
+    }
+    await navigator.clipboard?.writeText(url).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   /** Tapping a station tunes in to it straight away. */
   function switchChannel(c: Channel) {
     if (c === channel) {
@@ -237,6 +260,10 @@ export function Listen() {
               {showName ? ` · ${showName}` : ""}
             </div>
           </div>
+          <button type="button" className="share" onClick={() => void share()} aria-label={fill(t.shareStation, { station: channelName(station, channel) })}>
+            <ShareIcon />
+            <span>{copied ? t.linkCopied : t.share}</span>
+          </button>
           <span className={`live${playing ? " on" : ""}`}>{t.live}</span>
         </header>
 
@@ -331,6 +358,20 @@ function channelExists(s: Station, c: Channel): boolean {
  * of https) can't break listening through a domain or tunnel. Streams hosted
  * somewhere else are left alone.
  */
+/** The station a shared link points at, if any. */
+function linkedChannel(): Channel | null {
+  return new URLSearchParams(location.search).get("station");
+}
+
+/** A link to this page that tunes straight to a station. */
+export function shareLink(c: Channel, here: string = location.href): string {
+  const url = new URL(here);
+  url.hash = "";
+  url.search = "";
+  if (c !== "radio") url.searchParams.set("station", c);
+  return url.href;
+}
+
 export function viaThisSite(url: string): string {
   try {
     const u = new URL(url, location.href);
@@ -450,6 +491,14 @@ function fill(template: string, values: Record<string, string>): string {
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "DJ";
+}
+
+function ShareIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+      <path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function PlayIcon() {

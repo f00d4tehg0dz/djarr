@@ -21,7 +21,8 @@ import numpy as np
 
 log = logging.getLogger("djarr.chatterbox")
 
-EN_MODEL = os.environ.get("CHATTERBOX_EN_MODEL", "nano")  # nano | turbo | multilingual
+# auto: Turbo on a GPU (better), Nano on a CPU (fast enough there).
+EN_MODEL = os.environ.get("CHATTERBOX_EN_MODEL", "auto")  # auto | nano | turbo | multilingual
 MTL_MODEL = os.environ.get("CHATTERBOX_MTL_MODEL", "v3")
 DEVICE = os.environ.get("CHATTERBOX_DEVICE", "auto")  # auto | cpu | cuda | xpu | mps
 MAX_CHUNK = int(os.environ.get("CHATTERBOX_MAX_CHUNK", "280"))
@@ -78,12 +79,35 @@ def split_text(text: str, limit: int = MAX_CHUNK) -> list[str]:
     return [c for c in chunks if c]
 
 
+# Sound cues the English models (Turbo, Nano) perform. Multilingual would read them aloud.
+SOUND_TAGS = ("laugh", "chuckle", "sigh", "gasp", "clear throat", "cough", "groan", "sniff", "shush")
+_TAG = re.compile(r"\[([^\]]{1,40})\]")
+
+# How much life goes into the read: (exaggeration, cfg_weight, temperature).
+# Turbo and Nano only use the temperature.
+DELIVERY = {
+    "calm": (0.35, 0.5, 0.7),
+    "natural": (0.5, 0.45, 0.8),
+    "lively": (0.75, 0.3, 0.9),
+}
+
+
+def clean_tags(text: str, keep: bool) -> str:
+    """Keep known sound cues (lowercased) for models that perform them; drop all others."""
+
+    def swap(m: re.Match) -> str:
+        tag = " ".join(m.group(1).lower().split())
+        return f"[{tag}]" if keep and tag in SOUND_TAGS else " "
+
+    return " ".join(_TAG.sub(swap, text).split())
+
+
 @dataclass
 class Speech:
     text: str
     lang: str
     reference: bytes | None = None  # a WAV of the voice to speak in
-    exaggeration: float = 0.5
+    delivery: str = "natural"
 
 
 class Backend(Protocol):
@@ -115,9 +139,11 @@ class ChatterboxBackend:
         self._refs_dir = Path(tempfile.mkdtemp(prefix="djarr-refs-"))
 
     def _which(self, lang: str) -> str:
-        if lang == "en" and EN_MODEL in ("nano", "turbo"):
-            return EN_MODEL
-        return "multilingual"
+        if lang != "en" or EN_MODEL == "multilingual":
+            return "multilingual"
+        if EN_MODEL == "auto":
+            return "nano" if self.device == "cpu" else "turbo"
+        return EN_MODEL
 
     def _load(self, which: str):
         with self._lock:
@@ -155,9 +181,11 @@ class ChatterboxBackend:
         which = self._which(lang)
         model = self._load(which)
         ref = self._ref_path(speech.reference) if speech.reference else None
+        exaggeration, cfg, temperature = DELIVERY.get(speech.delivery, DELIVERY["natural"])
+        text = clean_tags(speech.text, keep=which != "multilingual")
         gap = np.zeros(int(self.sample_rate * GAP_SECONDS), dtype=np.float32)
         parts: list[np.ndarray] = []
-        for i, chunk in enumerate(split_text(speech.text)):
+        for i, chunk in enumerate(split_text(text)):
             # The reference only needs reading once per request.
             prompt = ref if i == 0 else None
             if which == "multilingual":
@@ -165,13 +193,14 @@ class ChatterboxBackend:
                     chunk,
                     language_id=lang,
                     audio_prompt_path=prompt,
-                    exaggeration=speech.exaggeration,
+                    exaggeration=exaggeration,
                     # A voice from another language carries its accent over; less
                     # guidance keeps the target language's own sound.
-                    cfg_weight=0.5 if lang == "en" else 0.3,
+                    cfg_weight=cfg if lang == "en" else min(cfg, 0.3),
+                    temperature=temperature,
                 )
             else:
-                wav = model.generate(chunk, audio_prompt_path=prompt)
+                wav = model.generate(chunk, audio_prompt_path=prompt, temperature=temperature)
             if parts:
                 parts.append(gap)
             parts.append(wav.squeeze(0).numpy().astype(np.float32))
@@ -180,7 +209,7 @@ class ChatterboxBackend:
     def status(self) -> dict:
         return {
             "device": self.device,
-            "english": EN_MODEL,
+            "english": self._which("en"),
             "multilingual": MTL_MODEL,
             "loaded": sorted(self._models),
             "languages": sorted(LANGUAGES),

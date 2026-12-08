@@ -70,6 +70,12 @@ code { font-size: .85em; word-break: break-all; }
 .top-text { flex: 1 1 auto; min-width: 0; }
 .top h1 { font-size: 1.35rem; letter-spacing: -.01em; line-height: 1.2; }
 .tagline { font-size: .9rem; }
+.share {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 650;
+  padding: .3rem .7rem; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted);
+}
+.share:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+@media (max-width: 34rem) { .share span { display: none; } .share { padding: .35rem .45rem; } }
 .live {
   flex: 0 0 auto; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
   padding: .3rem .6rem; border-radius: 99px; border: 1px solid var(--line); color: var(--muted);
@@ -288,3 +294,19 @@ code { font-size: .85em; word-break: break-all; }
 .template-grid .card { margin: 0; display: flex; flex-direction: column; }
 .template-grid .card button { margin-top: auto; align-self: flex-start; }
 .template .chip { white-space: nowrap; }
+
+/* Voice library */
+.voice-library { margin-top: 1.2rem; }
+.voice-library h3 { font-size: .95rem; margin: 0 0 .3rem; }
+.voice-filters { gap: .5rem; margin: .6rem 0; }
+.voice-filters select { width: auto; }
+.voice-grid { list-style: none; padding: 0; margin: .4rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .5rem; max-height: 24rem; overflow-y: auto; }
+.voice-card { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--bg); }
+.voice-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.voice-who { display: flex; flex-direction: column; min-width: 0; }
+.voice-who .muted { font-size: .78rem; }
+.voice-actions { display: flex; gap: .3rem; flex: 0 0 auto; }
+.voice-actions button { padding: .35rem .6rem; font-size: .85rem; }
+.clip-upload { margin-top: .8rem; padding: .7rem .8rem; border: 1px dashed var(--line); border-radius: .7rem; }
+.clip-upload summary { cursor: pointer; font-weight: 650; }
+.clip-upload .row { gap: .5rem; align-items: center; margin-bottom: .6rem; }

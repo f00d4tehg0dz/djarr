@@ -2,6 +2,7 @@ import { completeJson, type BrainProvider } from "../brain/index.js";
 import { fill, type LanguagePack } from "../i18n.js";
 import type { Track } from "../library/tracks.js";
 import type { Weather } from "./context.js";
+import { PLAIN, protectTags, styleLines, type SpeechStyle } from "../voice-style.js";
 
 /** What the DJ should cover in this break. */
 export interface Brief {
@@ -21,11 +22,14 @@ export interface Brief {
   previous: Pick<Track, "title" | "artist"> | null;
   next: Pick<Track, "title" | "artist" | "album" | "genre" | "year">;
   request: { requester: string; text: string } | null;
+  /** How the voice on air wants its scripts written. */
+  speech?: SpeechStyle;
 }
 
 /** Remove anything a TTS engine would read out awkwardly. */
-export function sanitizeScript(text: string, maxWords: number): string {
-  let s = text
+export function sanitizeScript(text: string, maxWords: number, opts: { keepTags?: boolean } = {}): string {
+  const tags = opts.keepTags ? protectTags(text) : null;
+  let s = (tags ? tags.text : text)
     .replace(/<think>[\s\S]*?<\/think>/g, "")
     .replace(/\*[^*]*\*/g, " ") // *stage directions*
     .replace(/\[[^\]]*\]|\([^)]*(?:music|sfx|sound|jingle|laughs?)[^)]*\)/gi, " ")
@@ -43,7 +47,7 @@ export function sanitizeScript(text: string, maxWords: number): string {
     const cut = Math.max(s.lastIndexOf(". "), s.lastIndexOf("! "), s.lastIndexOf("? "), s.lastIndexOf("。"));
     if (cut > s.length / 2) s = s.slice(0, cut + 1);
   }
-  return s;
+  return tags ? tags.restore(s) : s;
 }
 
 /** Template script used when there is no brain or it fails. */
@@ -67,7 +71,8 @@ export function systemPrompt(b: Brief, pack: LanguagePack): string {
     `You are ${b.djName}, the on-air DJ of the radio station "${b.station}"${b.tagline ? ` (${b.tagline})` : ""}.`,
     `Your style: ${b.style}.`,
     `Speak only in ${pack.name}. Everything you write will be read aloud by a text-to-speech voice.`,
-    `Write only the spoken words: no emojis, no markdown, no stage directions, no sound effects, no quotation marks around the whole thing.`,
+    `Write only the spoken words: no emojis, no markdown, no stage directions, no sound effects${b.speech?.tags ? " (apart from the sound cues below)" : ""}, no quotation marks around the whole thing.`,
+    ...styleLines(b.speech ?? PLAIN),
     `Keep it under ${b.maxWords} words. Sound natural and varied; do not open every break the same way.`,
     `Only state facts given to you. Never invent chart positions, release dates, or stories about artists.`,
     `Song titles and artist names stay in their original form.`,
@@ -115,7 +120,7 @@ export async function writeScript(
         ],
         { maxTokens: Math.max(200, b.maxWords * 4) },
       );
-      const text = sanitizeScript(String(reply?.script ?? ""), b.maxWords);
+      const text = sanitizeScript(String(reply?.script ?? ""), b.maxWords, { keepTags: b.speech?.tags });
       if (text.split(" ").length >= 3) return { text, by: "brain" };
     } catch {
       // fall back below

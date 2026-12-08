@@ -16,6 +16,7 @@ import { hitsFirst } from "../library/hits.js";
 import type { RequestService } from "./requests.js";
 import { preferGenres, whoIsOnAir, type OnAir } from "./schedule.js";
 import { writeScript } from "./script.js";
+import { speechStyle } from "../voice-style.js";
 
 /** What we queued, so the on-air callback can say what it is. */
 export interface Prepared {
@@ -206,6 +207,7 @@ export class DjLoop {
             previous: this.lastQueued,
             next,
             request: requested ? { requester: requested.request.requester, text: requested.request.text } : null,
+            speech: speechStyle([choice.engine], pack.code),
           },
           pack,
           brain,

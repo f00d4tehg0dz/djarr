@@ -182,6 +182,52 @@ export const SHOW_PRESETS: ShowPreset[] = [
     },
   },
   {
+    blurb: "Two sibling mechanics take calls about weird car noises, roast each other, and laugh at their own jokes.",
+    mix: "Talk-heavy",
+    show: {
+      id: "under-the-hood",
+      title: "Under the Hood",
+      format: "call-in",
+      premise:
+        "A rowdy weekend call-in show about cars. Callers describe strange noises, smells and dashboard lights, often by " +
+        "imitating the sound themselves, and two sibling mechanics try to diagnose it over the phone while teasing each other " +
+        "and the caller. Lots of laughing, tangents and family stories, but the car advice underneath is sound and general: " +
+        "they say when it's safe to keep driving and when to get it to a mechanic today. Each episode ends with a silly little " +
+        "brain-teaser for listeners to mull over until next week.",
+      durationMinutes: 60,
+      segments: 5,
+      topics: ["mystery noises", "brakes", "dashboard warning lights", "road trips", "first cars", "buying used", "DIY gone wrong", "winter driving"],
+      host: cast("Vin", "The older sibling: big booming laugh, tells long stories that go nowhere, cracks himself up, secretly the better mechanic."),
+      guest: cast("Rosie", "The younger sibling: quick, sarcastic, keeps the call on track, loves to point out Vin's past repair disasters."),
+      musicBreaks: true,
+      songsPerBreak: 1,
+      disclaimer: true,
+    },
+  },
+  {
+    blurb: "After-midnight love and relationship call-in with a wisecracking comedian and a straight-talking doctor.",
+    mix: "Talk-heavy",
+    show: {
+      id: "after-hours",
+      title: "After Hours",
+      format: "call-in",
+      premise:
+        "A late-night call-in show about love, dating, sex and relationships for grown-ups. A sarcastic comedian host and a calm, " +
+        "unshockable doctor take calls from adults with awkward, funny and sometimes heartfelt questions. The host riffs and " +
+        "goes for the joke; the doctor gives frank, practical, general health and relationship information without judgement, " +
+        "and sends anything serious to a real doctor or counsellor. Cheeky and candid but never explicit: talk about it like " +
+        "late-night radio, not like a sex scene. Every caller is an adult.",
+      durationMinutes: 90,
+      segments: 6,
+      topics: ["first dates", "long distance", "jealousy", "meeting the parents", "breakups", "awkward moments", "health questions", "commitment"],
+      host: cast("Mack", "A comedian with a fast, dry, sarcastic wit, playful with callers, uses absurd comparisons, softer than he lets on."),
+      guest: cast("Dr. Lena Park", "A fictional physician: warm, matter-of-fact, unshockable, explains things plainly, and says clearly when someone should see their own doctor."),
+      musicBreaks: true,
+      songsPerBreak: 1,
+      disclaimer: true,
+    },
+  },
+  {
     blurb: "A one-host chill hour: short reflections between plenty of music. Light on the brain, easy on a CPU.",
     mix: "Music-heavy",
     show: {

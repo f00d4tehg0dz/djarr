@@ -11,6 +11,7 @@ import base64
 import io
 import logging
 import os
+import re
 import threading
 import time
 import wave
@@ -40,6 +41,17 @@ class SpeechRequest:
     voice: str
     lang: str
     speed: float = 1.0
+    # How much life Chatterbox puts into it: calm | natural | lively. Other engines ignore it.
+    delivery: str = "natural"
+
+
+# Sound cues Chatterbox's English models perform ("[laugh]"). Every other
+# engine would read them out, so they come out before it sees the text.
+SOUND_TAG = re.compile(r"\s*\[(?:laugh|chuckle|sigh|gasp|clear throat|cough|groan|sniff|shush)\]\s*", re.I)
+
+
+def strip_tags(text: str) -> str:
+    return re.sub(r"\s{2,}", " ", SOUND_TAG.sub(" ", text)).strip()
 
 
 class Engine(Protocol):
@@ -251,6 +263,7 @@ class ChatterboxEngine:
                         "text": req.text,
                         "lang": req.lang,
                         "speed": req.speed,
+                        "delivery": req.delivery,
                         "reference": base64.b64encode(ref).decode(),
                     },
                     timeout=600,
@@ -268,7 +281,7 @@ class ChatterboxEngine:
         voice = req.voice
         if (MODELS_DIR / "refs" / f"{voice}.wav").exists():
             voice = os.environ.get("CHATTERBOX_FALLBACK_VOICE", "af_heart")
-        return self.kokoro.synthesize(SpeechRequest(text=req.text, voice=voice, lang=req.lang, speed=req.speed))
+        return self.kokoro.synthesize(SpeechRequest(text=strip_tags(req.text), voice=voice, lang=req.lang, speed=req.speed))
 
 
 class ToneEngine:
@@ -291,3 +304,87 @@ ENGINES: dict[str, Engine] = {
     engine.name: engine
     for engine in (PiperEngine(), _kokoro, ChatterboxEngine(_kokoro), ToneEngine())
 }
+
+
+# --- The voice library -------------------------------------------------------
+
+# Kokoro v1.0's voices. The first letter is the language/accent, the second
+# the voice's gender; the rest is its name.
+KOKORO_VOICES = [
+    "af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river",
+    "af_sarah", "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx",
+    "am_puck", "am_santa", "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george",
+    "bm_lewis", "ef_dora", "em_alex", "em_santa", "ff_siwis", "hf_alpha", "hf_beta", "hm_omega", "hm_psi",
+    "if_sara", "im_nicola", "jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo", "pf_dora",
+    "pm_alex", "pm_santa", "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi",
+    "zm_yunxia", "zm_yunyang",
+]
+KOKORO_ACCENTS = {
+    "a": ("en", "American English"), "b": ("en", "British English"), "e": ("es", "Spanish"), "f": ("fr", "French"),
+    "h": ("hi", "Hindi"), "i": ("it", "Italian"), "j": ("ja", "Japanese"), "p": ("pt", "Brazilian Portuguese"),
+    "z": ("zh", "Mandarin"),
+}
+REF_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+REF_MAX_SECONDS = 20
+
+
+def kokoro_voice_info(voice_id: str) -> dict:
+    lang, accent = KOKORO_ACCENTS.get(voice_id[0], ("en", "English"))
+    return {
+        "id": voice_id,
+        "name": voice_id.split("_", 1)[-1].replace("_", " ").title(),
+        "lang": lang,
+        "accent": accent,
+        "gender": "female" if voice_id[1:2] == "f" else "male",
+        "kind": "kokoro",
+    }
+
+
+def list_voices() -> dict:
+    refs_dir = MODELS_DIR / "refs"
+    refs = []
+    if refs_dir.exists():
+        for f in sorted(refs_dir.glob("*.wav")):
+            if f.stem.startswith("kokoro-"):
+                continue  # our own cached references
+            try:
+                with wave.open(str(f)) as w:
+                    seconds = round(w.getnframes() / w.getframerate(), 1)
+            except (wave.Error, EOFError):
+                continue
+            refs.append({"id": f.stem, "name": f.stem.replace("-", " ").replace("_", " ").title(), "seconds": seconds, "kind": "clip"})
+    return {"kokoro": [kokoro_voice_info(v) for v in KOKORO_VOICES], "clips": refs}
+
+
+def save_clip(name: str, audio: bytes) -> dict:
+    """Keep a reference clip for Chatterbox: mono 16-bit WAV, at most 20 seconds."""
+    if not REF_NAME.match(name) or name.startswith("kokoro-"):
+        raise ValueError("Use a short name: lowercase letters, numbers, - and _.")
+    try:
+        with wave.open(io.BytesIO(audio)) as w:
+            channels, width, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.readframes(w.getnframes())
+    except (wave.Error, EOFError) as err:
+        raise ValueError("That isn't a WAV file.") from err
+    if width != 2:
+        raise ValueError("Send 16-bit WAV audio.")
+    samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    seconds = len(samples) / rate
+    if seconds < 4:
+        raise ValueError("The clip is too short; use 5 to 20 seconds of clear speech.")
+    samples = samples[: rate * REF_MAX_SECONDS]
+    dest = MODELS_DIR / "refs" / f"{name}.wav"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(float_to_wav(samples, rate))
+    return {"id": name, "seconds": round(len(samples) / rate, 1)}
+
+
+def delete_clip(name: str) -> bool:
+    if not REF_NAME.match(name) or name.startswith("kokoro-"):
+        return False
+    path = MODELS_DIR / "refs" / f"{name}.wav"
+    if not path.exists():
+        return False
+    path.unlink()
+    return True

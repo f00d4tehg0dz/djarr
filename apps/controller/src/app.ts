@@ -85,7 +85,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   const events = new EventHub();
   const fetchImpl = opts.fetchImpl ?? fetch;
   const playout = new Playout(config.PLAYOUT_URL, fetchImpl);
-  const voice = new VoiceClient(config.VOICE_URL, config.CLIPS_DIR, fetchImpl);
+  const voice = new VoiceClient(config.VOICE_URL, config.CLIPS_DIR, fetchImpl, () => settings.get().voice.delivery);
   const weather = new WeatherService(fetchImpl);
   const news = new NewsService(fetchImpl);
   const imaging = new StationAudio(config.STATION_AUDIO_DIR);

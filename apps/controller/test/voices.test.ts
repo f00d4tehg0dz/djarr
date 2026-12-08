@@ -1,0 +1,84 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import { sanitizeScript, systemPrompt, type Brief } from "../src/dj/script.js";
+import { languagePack } from "../src/i18n.js";
+import { callPrompt } from "../src/talk/prompts.js";
+import { CALL_IN_SHOW } from "../src/talk/shows.js";
+import { speechStyle, styleLines } from "../src/voice-style.js";
+
+const servers: { close(): Promise<unknown> }[] = [];
+afterEach(async () => {
+  while (servers.length) await servers.pop()!.close();
+});
+
+describe("scripts written for chatterbox", () => {
+  it("only turns on for chatterbox, and only allows sound cues in English", () => {
+    expect(speechStyle(["kokoro"], "en")).toEqual({ natural: false, tags: false });
+    expect(speechStyle(["kokoro", "chatterbox"], "en-us")).toEqual({ natural: true, tags: true });
+    expect(speechStyle(["chatterbox"], "es")).toEqual({ natural: true, tags: false });
+    expect(styleLines({ natural: false, tags: false })).toEqual([]);
+    expect(styleLines({ natural: true, tags: false }).join("\n")).not.toContain("[laugh]");
+    expect(styleLines({ natural: true, tags: true }).join("\n")).toContain("[laugh]");
+  });
+
+  it("keeps real sound cues through the sanitiser and drops everything else in brackets", () => {
+    const raw = "*grins* Okay so... [laugh] that was [jingle] great — [Sigh] right? [laugh] [chuckle] [gasp] 🎶";
+    expect(sanitizeScript(raw, 50)).toBe("Okay so... that was great — right?");
+    expect(sanitizeScript(raw, 50, { keepTags: true })).toBe("Okay so... [laugh] that was great — [sigh] right? [laugh]");
+  });
+
+  it("puts the style into the DJ and talk prompts", () => {
+    const pack = languagePack("en");
+    const brief = { station: "Test FM", tagline: "", djName: "Nova", style: "warm", maxWords: 40, speech: { natural: true, tags: true } } as Brief;
+    expect(systemPrompt(brief, pack)).toContain("[chuckle]");
+    expect(systemPrompt({ ...brief, speech: undefined }, pack)).not.toContain("[chuckle]");
+    const call = callPrompt(CALL_IN_SHOW, pack, { name: "Sam", age: 30, situation: "x" }, 1, 3, { natural: true, tags: false });
+    expect(call.system).toContain("ellipses");
+    expect(call.system).not.toContain("[laugh]");
+  });
+});
+
+describe("voice library", () => {
+  async function station() {
+    const dir = mkdtempSync(join(tmpdir(), "djarr-voices-"));
+    const seen: { url: string; body: any }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit = {}) => {
+      const u = new URL(String(url));
+      const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      seen.push({ url: `${init.method ?? "GET"} ${u.pathname}`, body });
+      if (u.pathname === "/voices") return Response.json({ kokoro: [{ id: "am_michael", name: "Michael", lang: "en", accent: "American English", gender: "male", kind: "kokoro" }], clips: [] });
+      if (u.pathname === "/voices/clips/bad") return Response.json({ detail: "That isn't a WAV file." }, { status: 400 });
+      if (u.pathname.startsWith("/voices/clips/")) return Response.json(init.method === "DELETE" ? { ok: true } : { id: "mine", seconds: 12 });
+      if (u.pathname === "/synthesize") return new Response(new Uint8Array([82, 73, 70, 70]), { headers: { "content-type": "audio/wav" } });
+      return Response.json({});
+    }) as typeof fetch;
+    const config = loadConfig({ ADMIN_PASSWORD: "pw", DATA_DIR: dir, CLIPS_DIR: join(dir, "c"), MUSIC_DIR: join(dir, "m"), LOG_LEVEL: "silent", DJ_ENABLED: "false" });
+    const { app, server } = await buildApp(config, { dbFile: ":memory:", fetchImpl });
+    servers.push(server);
+    const call = (method: string, url: string, payload?: unknown) =>
+      server.inject({ method: method as "GET", url, payload: payload as object, headers: { authorization: "Bearer pw" } });
+    return { app, call, seen };
+  }
+
+  it("lists voices, keeps and deletes clips, and previews in the station's delivery", async () => {
+    const { app, call, seen } = await station();
+    expect((await call("GET", "/api/admin/voices")).json().kokoro[0].id).toBe("am_michael");
+    expect((await call("PUT", "/api/admin/voices/clips/mine", { audio: "UklGRg==" })).json()).toEqual({ id: "mine", seconds: 12 });
+    const bad = await call("PUT", "/api/admin/voices/clips/bad", { audio: "eA==" });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error).toBe("That isn't a WAV file.");
+    expect((await call("DELETE", "/api/admin/voices/clips/mine")).statusCode).toBe(200);
+
+    app.settings.update({ voice: { engine: "chatterbox", delivery: "lively" } });
+    const res = await call("POST", "/api/admin/voices/preview", { voice: "am_michael" });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("audio/wav");
+    const synth = seen.find((x) => x.url === "POST /synthesize")!.body;
+    expect(synth).toMatchObject({ engine: "chatterbox", voice: "am_michael", delivery: "lively", lang: "en" });
+    expect(synth.text.length).toBeGreaterThan(10);
+  });
+});
