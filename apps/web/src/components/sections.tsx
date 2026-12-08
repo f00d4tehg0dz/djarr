@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { AdminApi, Settings } from "../api";
 import { Area, Check, Num, Select, Text } from "./fields";
+import { HitsSection } from "./hits";
 
 export interface SectionProps {
   s: Settings;
@@ -239,6 +240,7 @@ export function MusicSection({ s, set, admin }: SectionProps) {
         {scanning ? "Scanning…" : "Rescan library now"}
       </button>
       <small className="muted" style={{ display: "block", marginTop: ".4rem" }}>Save server changes before rescanning. Libraries are rescanned every hour.</small>
+      <HitsSection s={s} set={set} admin={admin} />
     </>
   );
 }

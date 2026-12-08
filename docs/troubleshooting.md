@@ -75,6 +75,7 @@ It stays quiet until at least one song is rendered. In **Admin → AI music**:
 
 - **Test the engine** should say Online. If not, ACE-Step isn't running or `AI_MUSIC_URL` is wrong. `docker compose --profile aimusic logs acestep` shows why. First start downloads several GB of models.
 - Rendering only happens inside the render window (01:00 to 06:00 by default). Hit **Render now** to start straight away.
+- `TorchCodec is required for save_with_torchcodec` in the acestep log: the song rendered fine but couldn't be saved as MP3. Set **Audio format** to FLAC (the default now) and hit **Retry failed**.
 - Out of GPU memory? See the GPU table in [channels.md](channels.md#running-the-music-model).
 
 ## Stream cuts out or stutters behind a proxy

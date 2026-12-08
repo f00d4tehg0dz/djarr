@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Admin } from "../src/pages/Admin";
@@ -188,5 +188,24 @@ describe("backups", () => {
     await userEvent.click(restore);
     expect(await screen.findByText(/Restoring “Night Owl FM”/)).toBeInTheDocument();
     expect(c.calls.find((x) => x.path === "/api/admin/restore")!.auth).toBe("Bearer pw");
+  });
+});
+
+describe("hits", () => {
+  it("shows how many songs count as hits and saves the mix", async () => {
+    browserStubs();
+    const c = controller(settings(), {
+      "GET /api/admin/hits": { artists: 40, checked: 12, found: 10, hits: 210, running: true, lastError: null, sample: [{ title: "Last Resort", artist: "Papa Roach", hit: 1 }] },
+      "POST /api/admin/hits/refresh": { started: true },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Music" }));
+    expect(await screen.findByText(/210 songs count as hits/)).toBeInTheDocument();
+    expect(screen.getByText(/Looked up 12 of 40 artists/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider", { name: "Hits per 100 songs" }), { target: { value: "90" } });
+    expect(screen.getByText(/about 90 in every 100 songs, 10 deep cuts/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(c.saved().hits.share).toBe(90));
   });
 });

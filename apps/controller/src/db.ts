@@ -103,6 +103,14 @@ const MIGRATIONS: string[] = [
      ready_at TEXT
    );
    CREATE INDEX ai_songs_playlist ON ai_songs(playlist_id, status);`,
+  // Hits: a 0..1 score per track and a cache of each artist's top songs.
+  `ALTER TABLE tracks ADD COLUMN hit REAL;
+   CREATE TABLE artist_hits (
+     artist_key TEXT PRIMARY KEY,
+     mbid TEXT,
+     top TEXT,
+     checked_at TEXT NOT NULL
+   );`,
 ];
 
 /** The schema version this build writes. */

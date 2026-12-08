@@ -24,6 +24,8 @@ void (async () => {
   server.log.info(
     `Library: ${app.tracks.count()} tracks (${result.local.added} new local, ${result.local.missing} missing${remote ? `; ${remote}` : ""})`,
   );
+  // Score hits from the library right away; online lookups trickle in behind.
+  void app.hits.refresh().catch((err) => server.log.warn(`Hits: ${(err as Error).message}`));
   if (config.DJ_ENABLED) {
     app.dj.start();
     app.talk.start();
@@ -36,7 +38,10 @@ app.backups.start();
 
 // Rescan hourly and clean up aired voice clips.
 setInterval(() => {
-  void app.library.rescan().catch(() => undefined);
+  void app.library
+    .rescan()
+    .then(() => app.hits.refresh())
+    .catch(() => undefined);
   void app.voice.sweep().catch(() => undefined);
 }, 3600_000).unref();
 

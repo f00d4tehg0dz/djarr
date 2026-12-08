@@ -114,7 +114,21 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
 
     admin.post("/api/admin/library/scan", async () => {
       const result = await app.library.rescan();
+      void app.hits.refresh().catch(() => undefined);
       return { ...result, total: app.tracks.count(), bySource: app.tracks.countsBySource() };
+    });
+
+    // Hits: how far the lookups have got, and a peek at what counts as a hit.
+    admin.get("/api/admin/hits", async () => {
+      const top = app.db
+        .prepare("SELECT title, artist, hit FROM tracks WHERE missing = 0 AND hit IS NOT NULL ORDER BY hit DESC, random() LIMIT 12")
+        .all() as { title: string; artist: string; hit: number }[];
+      return { ...app.hits.status(), sample: top };
+    });
+    admin.post("/api/admin/hits/refresh", async (req) => {
+      const { force } = (req.body ?? {}) as { force?: boolean };
+      void app.hits.refresh({ force: !!force }).catch(() => undefined);
+      return { started: true };
     });
 
     admin.get("/api/admin/checks", async () => ({ items: await runChecks(app, app.fetchImpl) }));
@@ -294,13 +308,14 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     // A short test song, start to finish, to see whether (and why not) the engine works.
     admin.post("/api/admin/ai/engine/trial", async (_req, reply) => {
       const lang = vocalLanguage(app.settings.get().station.language);
-      return app.engineTrial.start(lang) ? { ok: true } : reply.code(409).send({ error: "A test song is already being made." });
+      return app.engineTrial.start(lang, app.settings.get().aiMusic.engine.format) ? { ok: true } : reply.code(409).send({ error: "A test song is already being made." });
     });
     admin.get("/api/admin/ai/engine/trial", async () => app.engineTrial.view());
     admin.get("/api/admin/ai/engine/trial.mp3", async (_req, reply) => {
       const c = app.engineTrial.current;
       if (c.state !== "done") return reply.code(404).send({ error: "No test song yet." });
-      return reply.type("audio/mpeg").header("cache-control", "no-store").send(Buffer.from(c.audio));
+      const type = { mp3: "audio/mpeg", flac: "audio/flac", wav: "audio/wav" }[app.engineTrial.format] ?? "application/octet-stream";
+      return reply.type(type).header("cache-control", "no-store").send(Buffer.from(c.audio));
     });
 
     admin.get("/api/admin/requests", async () => ({ items: app.requests.recent(50) }));

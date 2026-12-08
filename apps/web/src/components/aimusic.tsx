@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AiPlaylist, AiSong, EngineTrial } from "../api";
 import type { SectionProps } from "./sections";
-import { Check, ListField, Num, Text } from "./fields";
+import { Check, ListField, Num, Select, Text } from "./fields";
 
 type Status = Awaited<ReturnType<SectionProps["admin"]["ai"]>>;
 
@@ -113,6 +113,16 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
         <Text label="API key (optional)" type="password" value={ai.engine.apiKey} onChange={(apiKey) => engine({ apiKey })} />
         <Text label="Model (empty = engine default)" value={ai.engine.model} placeholder="acestep-v15-turbo" onChange={(model) => engine({ model })} />
         <Num label="Diffusion steps" min={1} max={200} value={ai.engine.steps} onChange={(steps) => engine({ steps })} hint="8 for turbo models; 32 to 64 for base models." />
+        <Select
+          label="Audio format"
+          value={ai.engine.format}
+          onChange={(format) => engine({ format: format as typeof ai.engine.format })}
+          options={[
+            { value: "flac", label: "FLAC (lossless, works everywhere)" },
+            { value: "mp3", label: "MP3 (smaller; the engine needs torchcodec)" },
+            { value: "wav", label: "WAV (biggest)" },
+          ]}
+        />
       </div>
       <Check label="Let the engine plan each song (better music; needs its planner model and a GPU with 8 GB or more)" value={ai.engine.thinking} onChange={(thinking) => engine({ thinking })} />
       <div className="row" style={{ marginBottom: "1rem" }}>

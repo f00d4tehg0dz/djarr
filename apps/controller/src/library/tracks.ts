@@ -11,9 +11,11 @@ export interface Track {
   duration: number | null;
   bpm: number | null;
   source: string;
+  /** 0..1, how much of a hit it is (see library/hits.ts). null = not scored yet. */
+  hit: number | null;
 }
 
-const COLUMNS = "id, path, title, artist, album, genre, year, duration, bpm, source";
+const COLUMNS = "id, path, title, artist, album, genre, year, duration, bpm, source, hit";
 
 export class TrackRepo {
   constructor(private db: Db) {}

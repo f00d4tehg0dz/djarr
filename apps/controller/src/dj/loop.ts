@@ -12,6 +12,7 @@ import { daypart, localHour, spokenDate, spokenTime, type WeatherService } from 
 import type { StationAudio } from "../imaging.js";
 import { writeNews, type NewsService } from "./news.js";
 import { pickNext } from "./picker.js";
+import { hitsFirst } from "../library/hits.js";
 import type { RequestService } from "./requests.js";
 import { preferGenres, whoIsOnAir, type OnAir } from "./schedule.js";
 import { writeScript } from "./script.js";
@@ -141,7 +142,8 @@ export class DjLoop {
         .eligible(Math.min(50, Math.floor(total / 2)), Math.min(5, Math.floor(total / 4)))
         .filter((t) => !pending.has(t.id));
       const fallback = tracks.all().filter((t) => !pending.has(t.id));
-      const candidates = preferGenres(eligible.length ? eligible : fallback.length ? fallback : tracks.all(), host.genres);
+      // Mostly hits, with deep cuts mixed in (see Music > Hits).
+      const candidates = hitsFirst(preferGenres(eligible.length ? eligible : fallback.length ? fallback : tracks.all(), host.genres), s.hits.share);
       const wx = await weather.current(s.station.location);
       const pick = await pickNext(
         candidates,
