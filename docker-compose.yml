@@ -96,9 +96,65 @@ services:
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
+      # Only used when a voice is set to Chatterbox. If it's not running,
+      # Kokoro reads those lines instead.
+      CHATTERBOX_URL: ${CHATTERBOX_URL:-http://chatterbox:8030}
     volumes:
       - models:/models
       - ${STATION_AUDIO_PATH:-./station-audio}:/station-audio:ro
+
+  # Optional: Chatterbox, the most realistic voice (Resemble AI, MIT). Pick
+  # one profile: chatterbox (CPU, any machine), chatterbox-nvidia or
+  # chatterbox-intel (Arc). Models download into the models volume on first use.
+  chatterbox:
+    <<: *restart
+    profiles: [chatterbox]
+    build: services/chatterbox
+    image: ghcr.io/f00d4tehg0dz/djarr-chatterbox:${DJARR_VERSION:-latest}
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - models:/models
+
+  chatterbox-nvidia:
+    <<: *restart
+    profiles: [chatterbox-nvidia]
+    build:
+      context: services/chatterbox
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu124
+    image: djarr-chatterbox:cuda
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    volumes:
+      - models:/models
+    networks:
+      default:
+        aliases: [chatterbox]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  chatterbox-intel:
+    <<: *restart
+    profiles: [chatterbox-intel]
+    build:
+      context: services/chatterbox
+      dockerfile: Dockerfile.xpu
+    image: ghcr.io/f00d4tehg0dz/djarr-chatterbox-xpu:latest
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - models:/models
+    networks:
+      default:
+        aliases: [chatterbox]
 
   # Public entry point: web player, admin console, API and stream on one port.
   # Serves HTTPS automatically once a certificate for DJARR_DOMAIN exists.

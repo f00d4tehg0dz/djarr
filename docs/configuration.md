@@ -119,7 +119,13 @@ The DJ talks in the station language. Each language has a pack in `apps/controll
 | Swedish | `sv` | | `sv_SE-nst-medium` |
 | Hindi | `hi` | `hf_alpha` | `hi_IN-pratham-medium` |
 
-With `kokoro`, languages Kokoro doesn't have fall back to Piper.
+With `kokoro`, languages Kokoro doesn't have fall back to Piper. With `chatterbox`, every language in the table works; the voice name is the Kokoro voice it copies (or a clip of your own in `models/refs/`).
+
+| Variable | Default | What it is |
+| --- | --- | --- |
+| `CHATTERBOX_URL` | `http://chatterbox:8030` | Set on the voice container. Where the Chatterbox service is. |
+| `CHATTERBOX_EN_MODEL` | `nano` | Set on the chatterbox container. `nano`, `turbo` (bigger, better, wants a GPU) or `multilingual`. |
+| `CHATTERBOX_DEVICE` | `auto` | Set on the chatterbox container. `auto`, `cpu`, `cuda`, `xpu` or `mps`. |
 
 ## Daily token budget
 

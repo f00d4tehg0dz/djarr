@@ -76,9 +76,33 @@ services:
     environment:
       PUID: "568"
       PGID: "568"
+      CHATTERBOX_URL: http://chatterbox:8030
     volumes:
       - /mnt/tank/apps/djarr/models:/models
       - /mnt/tank/apps/djarr/station-audio:/station-audio:ro
+
+  # Optional: Chatterbox, the most realistic voice. Remove the # signs from
+  # one of these, then pick Chatterbox under Voice in the console. Until it's
+  # up, Kokoro reads its lines.
+  #
+  # Any machine (CPU):
+  # chatterbox:
+  #   image: ghcr.io/f00d4tehg0dz/djarr-chatterbox:latest
+  #   restart: unless-stopped
+  #   environment:
+  #     PUID: "568"
+  #     PGID: "568"
+  #   volumes:
+  #     - /mnt/tank/apps/djarr/models:/models
+  #
+  # Intel Arc (A-series, B570, B580). Pass the GPU through to apps first.
+  # chatterbox:
+  #   image: ghcr.io/f00d4tehg0dz/djarr-chatterbox-xpu:latest
+  #   restart: unless-stopped
+  #   devices:
+  #     - /dev/dri:/dev/dri
+  #   volumes:
+  #     - /mnt/tank/apps/djarr/models:/models
 
   edge:
     image: ghcr.io/f00d4tehg0dz/djarr-edge:latest

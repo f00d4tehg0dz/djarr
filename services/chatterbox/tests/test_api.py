@@ -1,0 +1,54 @@
+import base64
+import io
+import os
+import wave
+
+os.environ["CHATTERBOX_FAKE"] = "1"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from djarr_chatterbox.app import app, backend  # noqa: E402
+from djarr_chatterbox.models import split_text  # noqa: E402
+
+client = TestClient(app)
+
+
+def test_health_reports_languages():
+    body = client.get("/health").json()
+    assert body["ok"] is True
+    assert {"en", "es", "fr", "pt", "de", "ja"} <= set(body["languages"])
+
+
+def test_synthesize_returns_wav_and_passes_the_reference():
+    ref = b"RIFF-not-really-a-wav"
+    res = client.post(
+        "/synthesize",
+        json={"text": "Good evening, night owls.", "lang": "de", "reference": base64.b64encode(ref).decode()},
+    )
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "audio/wav"
+    with wave.open(io.BytesIO(res.content)) as wav:
+        assert wav.getframerate() == 24000
+        assert wav.getnframes() > 0
+    assert backend.calls[-1].reference == ref
+    assert backend.calls[-1].lang == "de"
+
+
+def test_unsupported_language_is_a_400():
+    res = client.post("/synthesize", json={"text": "hola", "lang": "xx"})
+    assert res.status_code == 400
+    assert "does not speak" in res.json()["detail"]
+
+
+def test_bad_reference_is_a_400():
+    res = client.post("/synthesize", json={"text": "hi", "reference": "%%%"})
+    assert res.status_code == 400
+
+
+def test_split_text_keeps_sentences_under_the_limit():
+    text = "One two three. " * 40 + "A" * 50 + " " + "word " * 120
+    chunks = split_text(text, limit=100)
+    assert all(len(c) <= 100 for c in chunks)
+    assert " ".join(chunks).split() == text.split()
+    assert split_text("Short one.") == ["Short one."]
+    assert split_text("   ") == []

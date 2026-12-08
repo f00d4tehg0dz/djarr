@@ -32,12 +32,17 @@ export class Casting {
     if (!base) throw new Error("The talk channel needs a voice. Choose a voice engine under Voice.");
     this.fallback = base;
     const engine = base.engine;
-    const own = (c: Character | null, d: VoiceChoice): VoiceChoice =>
-      c && (c.voiceEngine || c.voice) ? { engine: (c.voiceEngine || engine) as VoiceChoice["engine"], voice: c.voice || d.voice, lang: pack.code } : d;
+    const own = (c: Character | null, d: VoiceChoice): VoiceChoice => {
+      if (!c || !(c.voiceEngine || c.voice)) return d;
+      const e = (c.voiceEngine || engine) as VoiceChoice["engine"];
+      // Another engine with no voice named: that engine's default, not ours.
+      const fallback = e === d.engine ? d.voice : (chooseVoice({ ...voice, engine: e, voice: "" }, pack)?.voice ?? d.voice);
+      return { engine: e, voice: c.voice || fallback, lang: pack.code };
+    };
     const pool =
       engine === "tone"
         ? []
-        : (pack.voicePool?.[engine] ?? []).filter((v) => v !== base.voice).map((v) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice);
+        : (pack.voicePool?.[engine === "chatterbox" ? "kokoro" : engine] ?? []).filter((v) => v !== base.voice).map((v) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice);
     this.host = own(show.host, base);
     this.guest = own(show.guest, pool[0] ?? base);
     this.pool = pool.length > 1 ? pool.slice(1) : pool.length ? pool : [base];

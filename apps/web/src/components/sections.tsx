@@ -142,12 +142,18 @@ export function VoiceSection({ s, set }: SectionProps) {
         value={s.voice.engine}
         onChange={(engine) => set("voice", { engine })}
         options={[
-          { value: "kokoro", label: "Kokoro (most natural, 9 languages)" },
+          { value: "chatterbox", label: "Chatterbox (most realistic, 23 languages, needs its container)" },
+          { value: "kokoro", label: "Kokoro (natural, light, 9 languages)" },
           { value: "piper", label: "Piper (lightest, most languages)" },
           { value: "none", label: "No talking" },
         ]}
       />
-      <Text label="Voice (blank = default for the language)" value={s.voice.voice} onChange={(voice) => set("voice", { voice })} placeholder="af_heart or en_US-lessac-medium" />
+      <Text
+        label="Voice (blank = default for the language)"
+        value={s.voice.voice}
+        onChange={(voice) => set("voice", { voice })}
+        placeholder={s.voice.engine === "chatterbox" ? "a Kokoro voice like am_michael, or a clip in models/refs" : "af_heart or en_US-lessac-medium"}
+      />
       <Num label="Speed" min={0.5} max={2} step={0.05} value={s.voice.speed} onChange={(speed) => set("voice", { speed })} />
     </div>
   );

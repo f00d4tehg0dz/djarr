@@ -1,0 +1,17 @@
+# Chatterbox's own dependencies, minus its Gradio demo. torch/torchaudio are
+# installed first in the Dockerfile from the right index for the GPU you have.
+numpy>=1.24,<2
+librosa==0.11.0
+s3tokenizer
+transformers==5.2.0
+diffusers==0.29.0
+resemble-perth
+conformer==0.3.2
+safetensors==0.5.3
+spacy-pkuseg
+pykakasi==2.3.0
+pyloudnorm
+omegaconf
+huggingface_hub
+fastapi==0.115.*
+uvicorn[standard]==0.34.*

@@ -5,7 +5,7 @@ listeners ──> edge (nginx) ──┬──> controller   DJ brain, queue, re
                              └──> icecast      the streams
 controller ──> playout (Liquidsoap) ──> icecast
 controller ──> LLM (Ollama, OpenAI-compatible, Anthropic, Gemini)
-controller ──> voice sidecar (Kokoro, Piper)
+controller ──> voice sidecar (Kokoro, Piper) ──> chatterbox (optional)
 controller ──> music model (ACE-Step 1.5, optional, GPU)
 ```
 
@@ -16,7 +16,8 @@ controller ──> music model (ACE-Step 1.5, optional, GPU)
 | `controller` | Node 22, TypeScript, Fastify, SQLite (`node:sqlite`) | The brains of the station. Indexes music, picks songs, writes DJ links, takes requests, makes talk episodes and AI playlists, serves the API and the web player. |
 | `playout` | Liquidsoap 2.4 | Plays whatever the controller queues. Crossfades, loudness, three outputs to Icecast. Falls back to random library songs if the queue ever runs dry. Reports every track change back to the controller. |
 | `icecast` | Icecast 2.4 | Serves the `radio`, `talk` and `ai` mounts |
-| `voice` | Python, FastAPI | Text to speech with Kokoro or Piper, and mixes music beds under speech |
+| `voice` | Python, FastAPI | Text to speech with Kokoro or Piper, and mixes music beds under speech. Hands Chatterbox lines to the `chatterbox` service. |
+| `chatterbox` | Python, PyTorch | Optional, the most realistic voice (`--profile chatterbox`, `chatterbox-nvidia` or `chatterbox-intel`) |
 | `edge` | nginx | The only thing exposed. Web player, API and streams on one port, HTTPS when a cert exists, listener auth for private streams. |
 | `ollama` | Ollama | Optional local LLM (`--profile ollama`) |
 | `acestep` | ACE-Step 1.5 | Optional music model (`--profile aimusic`) |

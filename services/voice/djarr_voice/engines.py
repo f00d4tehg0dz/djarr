@@ -7,10 +7,12 @@ offline install works once the models are in place.
 
 from __future__ import annotations
 
+import base64
 import io
 import logging
 import os
 import threading
+import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -173,6 +175,102 @@ class KokoroEngine:
         return float_to_wav(samples, sample_rate)
 
 
+# A few seconds of ordinary speech for Chatterbox to copy a voice from. Only
+# used when the reference is made with Kokoro, in the languages Kokoro speaks.
+REFERENCE_LINES = {
+    "en": "Hey, good to have you with us. Here's a song I've had on repeat all week, and I think you're going to love it just as much as I do.",
+    "es": "Hola, qué bueno tenerte por aquí. Te dejo una canción que llevo toda la semana escuchando, y creo que te va a encantar tanto como a mí.",
+    "fr": "Salut, ça fait plaisir de vous avoir avec nous. Voici une chanson que j'écoute en boucle toute la semaine, et je pense qu'elle va vous plaire autant qu'à moi.",
+    "pt": "Oi, que bom ter você com a gente. Aqui vai uma música que eu ouvi a semana inteira, e acho que você vai gostar tanto quanto eu.",
+    "it": "Ciao, che bello averti con noi. Ecco una canzone che ascolto da tutta la settimana, e credo che ti piacerà quanto piace a me.",
+    "ja": "こんにちは、来てくれてありがとう。今週ずっと聴いている曲を紹介します。きっとあなたも気に入ると思います。",
+    "hi": "नमस्ते, आपका साथ पाकर अच्छा लगा। यह गाना मैं पूरे हफ्ते सुन रहा हूँ, और मुझे लगता है आपको भी बहुत पसंद आएगा।",
+    "zh": "你好，很高兴你能来。这首歌我听了一整个星期，我想你也会和我一样喜欢它。",
+}
+
+
+class ChatterboxEngine:
+    """Chatterbox (Resemble AI, MIT): the most realistic voice djarr has.
+
+    Runs in its own container (CHATTERBOX_URL). The voice name is either a clip
+    you put in /models/refs/<name>.wav (a voice you have the right to use), or
+    a Kokoro voice, which we render once as the reference and keep. If the
+    Chatterbox service is down, Kokoro reads the line instead.
+    """
+
+    name = "chatterbox"
+
+    def __init__(self, kokoro: "KokoroEngine") -> None:
+        self.url = os.environ.get("CHATTERBOX_URL", "").rstrip("/")
+        self.kokoro = kokoro
+        self._lock = threading.Lock()
+        self._up: tuple[float, bool] = (0.0, False)
+
+    def available(self) -> bool:
+        return bool(self.url) or self.kokoro.available()
+
+    def reachable(self) -> bool:
+        if not self.url:
+            return False
+        checked, up = self._up
+        if time.monotonic() - checked < 30:
+            return up
+        try:
+            up = httpx.get(f"{self.url}/health", timeout=3).status_code == 200
+        except httpx.HTTPError:
+            up = False
+        self._up = (time.monotonic(), up)
+        return up
+
+    def reference(self, voice: str, lang: str) -> bytes:
+        refs = MODELS_DIR / "refs"
+        own = refs / f"{voice}.wav"
+        if own.exists():
+            return own.read_bytes()
+        base = lang.lower().split("-")[0]
+        ref_lang = base if base in REFERENCE_LINES and self.kokoro.supports(base) else "en"
+        made = refs / f"kokoro-{voice}-{ref_lang}.wav"
+        with self._lock:
+            if not made.exists():
+                audio = self.kokoro.synthesize(
+                    SpeechRequest(text=REFERENCE_LINES[ref_lang], voice=voice, lang=ref_lang)
+                )
+                refs.mkdir(parents=True, exist_ok=True)
+                tmp = made.with_suffix(".part")
+                tmp.write_bytes(audio)
+                tmp.rename(made)
+            return made.read_bytes()
+
+    def synthesize(self, req: SpeechRequest) -> bytes:
+        if self.url:
+            try:
+                ref = self.reference(req.voice, req.lang)
+                resp = httpx.post(
+                    f"{self.url}/synthesize",
+                    json={
+                        "text": req.text,
+                        "lang": req.lang,
+                        "speed": req.speed,
+                        "reference": base64.b64encode(ref).decode(),
+                    },
+                    timeout=600,
+                )
+                if resp.status_code == 200:
+                    self._up = (time.monotonic(), True)
+                    return resp.content
+                log.warning("chatterbox answered %s: %s", resp.status_code, resp.text[:200])
+            except httpx.HTTPError as err:
+                self._up = (time.monotonic(), False)
+                log.warning("chatterbox unreachable (%s), using kokoro", err)
+        if not self.kokoro.supports(req.lang):
+            raise RuntimeError(f"chatterbox isn't reachable and kokoro does not speak {req.lang}")
+        # A clip of your own is no use to Kokoro; it reads with its default voice instead.
+        voice = req.voice
+        if (MODELS_DIR / "refs" / f"{voice}.wav").exists():
+            voice = os.environ.get("CHATTERBOX_FALLBACK_VOICE", "af_heart")
+        return self.kokoro.synthesize(SpeechRequest(text=req.text, voice=voice, lang=req.lang, speed=req.speed))
+
+
 class ToneEngine:
     """A test engine: a short beep instead of speech. Used in CI and demos."""
 
@@ -188,6 +286,8 @@ class ToneEngine:
         return float_to_wav(0.2 * np.sin(2 * np.pi * 660 * t), rate)
 
 
+_kokoro = KokoroEngine()
 ENGINES: dict[str, Engine] = {
-    engine.name: engine for engine in (PiperEngine(), KokoroEngine(), ToneEngine())
+    engine.name: engine
+    for engine in (PiperEngine(), _kokoro, ChatterboxEngine(_kokoro), ToneEngine())
 }

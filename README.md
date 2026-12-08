@@ -17,7 +17,7 @@ It can also run a few extra channels if you want them:
 - **AI music**: songs written by the LLM and rendered on your GPU with ACE-Step, in genre blocks, with a fresh playlist every 30 days.
 - **Stations**: up to six extra music-only streams cut from your library by genre, artist or decade. A jazz station, an 80s station, whatever.
 
-Everything runs locally. Small LLM (qwen3:4b by default), local voices (Kokoro or Piper), Icecast for the stream. No cloud account needed.
+Everything runs locally. Small LLM (qwen3:4b by default), local voices (Chatterbox, Kokoro or Piper), Icecast for the stream. No cloud account needed.
 
 <p align="center">
   <img src="docs/assets/screenshots/player.png" width="32%" alt="Music channel">
@@ -75,4 +75,4 @@ Bug reports and PRs are welcome. Have a look at [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## License
 
-Server is [AGPL-3.0-or-later](LICENSE). The web app and mobile app are MIT. Voices use Piper (GPL-3.0) and Kokoro (Apache-2.0). The optional music model, ACE-Step 1.5, is MIT.
+Server is [AGPL-3.0-or-later](LICENSE). The web app and mobile app are MIT. Voices use Piper (GPL-3.0), Kokoro (Apache-2.0) and, optionally, Chatterbox (MIT). The optional music model, ACE-Step 1.5, is MIT.

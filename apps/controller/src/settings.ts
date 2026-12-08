@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Db } from "./db.js";
 import { CALL_IN_SHOW, ShowTemplate, TalkSlot } from "./talk/shows.js";
 
-const VoiceEngine = z.enum(["piper", "kokoro", "tone", "none"]);
+const VoiceEngine = z.enum(["piper", "kokoro", "chatterbox", "tone", "none"]);
 
 /** A DJ character. The default DJ (settings.dj) is on air whenever no schedule slot matches. */
 export const Persona = z.object({

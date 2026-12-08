@@ -10,13 +10,14 @@ afterEach(async () => {
   while (servers.length) await servers.pop()!.close();
 });
 
-async function station(models: string[], voiceUp = true) {
+async function station(models: string[], voiceUp = true, chatterboxUp?: boolean) {
   const dir = mkdtempSync(join(tmpdir(), "djarr-checks-"));
   const fetchImpl = (async (url: string) => {
     const u = new URL(String(url));
     if (u.pathname === "/api/tags") return Response.json({ models: models.map((name) => ({ name })) });
     if (u.pathname === "/health" && u.port === "8020" && !voiceUp) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     if (u.pathname === "/health") return Response.json({ ok: true });
+    if (u.pathname === "/engines") return Response.json({ kokoro: { available: true }, chatterbox: { available: true, reachable: chatterboxUp } });
     if (u.pathname === "/status-json.xsl") return Response.json({ icestats: { source: { listenurl: "http://localhost:8000/radio" } } });
     return Response.json({ length: 0 });
   }) as typeof fetch;
@@ -56,5 +57,15 @@ describe("system check", () => {
     expect(streams.level).toBe("bad");
     expect(streams.detail).toContain("“Rock Hits” (/stream/station-1)");
     expect(streams.fix).toContain("ICECAST_MAX_SOURCES");
+  });
+
+  it("only checks Chatterbox when it's in use, and says Kokoro covers for it", async () => {
+    const off = await station(["qwen3:4b"], true, false);
+    expect((await get(off.server)).find((i) => i.id === "chatterbox")).toBeUndefined();
+    off.app.settings.update({ voice: { engine: "chatterbox" } });
+    expect((await get(off.server)).find((i) => i.id === "chatterbox")).toMatchObject({ level: "warn", detail: expect.stringContaining("Kokoro") });
+    const on = await station(["qwen3:4b"], true, true);
+    on.app.settings.update({ personas: [{ id: "max", name: "Max", voiceEngine: "chatterbox" }] });
+    expect((await get(on.server)).find((i) => i.id === "chatterbox")!.level).toBe("ok");
   });
 });

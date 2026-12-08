@@ -72,3 +72,78 @@ def test_bed_outside_station_audio_is_ignored(tmp_path, monkeypatch):
     res = client.post("/synthesize", json={"text": "hi", "engine": "tone", "voice": "x", "bed": str(outside)})
     assert res.status_code == 200
     assert res.content == plain.content
+
+
+def test_chatterbox_gets_a_kokoro_made_reference(tmp_path, monkeypatch):
+    import base64
+
+    import httpx
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    cb = engines.ChatterboxEngine(engines.KokoroEngine())
+    cb.url = "http://chatterbox:8030"
+    made: list = []
+    monkeypatch.setattr(cb.kokoro, "synthesize", lambda req: made.append(req) or b"REFWAV")
+    sent: dict = {}
+
+    def fake_post(url, json, timeout):
+        sent.update(json)
+        return httpx.Response(200, content=b"SPEECH")
+
+    monkeypatch.setattr(engines.httpx, "post", fake_post)
+    req = engines.SpeechRequest(text="Guten Abend", voice="af_heart", lang="de")
+    assert cb.synthesize(req) == b"SPEECH"
+    assert base64.b64decode(sent["reference"]) == b"REFWAV"
+    assert sent["lang"] == "de"
+    # Kokoro has no German, so the reference is English, and it's made once.
+    assert made[0].lang == "en"
+    cb.synthesize(req)
+    assert len(made) == 1
+    assert (tmp_path / "refs" / "kokoro-af_heart-en.wav").exists()
+
+
+def test_chatterbox_uses_your_own_clip(tmp_path, monkeypatch):
+    import base64
+
+    import httpx
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs" / "me.wav").write_bytes(b"MYVOICE")
+    cb = engines.ChatterboxEngine(engines.KokoroEngine())
+    cb.url = "http://chatterbox:8030"
+    sent: dict = {}
+    monkeypatch.setattr(
+        engines.httpx, "post", lambda url, json, timeout: sent.update(json) or httpx.Response(200, content=b"OK")
+    )
+    cb.synthesize(engines.SpeechRequest(text="hi", voice="me", lang="en"))
+    assert base64.b64decode(sent["reference"]) == b"MYVOICE"
+
+
+def test_chatterbox_down_falls_back_to_kokoro(tmp_path, monkeypatch):
+    import httpx
+    import pytest
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs" / "me.wav").write_bytes(b"MYVOICE")
+    cb = engines.ChatterboxEngine(engines.KokoroEngine())
+    cb.url = "http://chatterbox:8030"
+
+    def down(*a, **k):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(engines.httpx, "post", down)
+    read: list = []
+    monkeypatch.setattr(cb.kokoro, "synthesize", lambda req: read.append(req) or b"KOKORO")
+    assert cb.synthesize(engines.SpeechRequest(text="hi", voice="me", lang="en")) == b"KOKORO"
+    assert read[-1].voice == "af_heart"
+    assert cb.reachable() is False
+    with pytest.raises(RuntimeError):
+        cb.synthesize(engines.SpeechRequest(text="Hallo", voice="me", lang="de"))

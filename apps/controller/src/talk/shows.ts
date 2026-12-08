@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const VoiceEngine = z.enum(["piper", "kokoro", "tone"]);
+const VoiceEngine = z.enum(["piper", "kokoro", "chatterbox", "tone"]);
 
 /** A recurring character on a show. */
 export const Character = z.object({

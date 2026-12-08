@@ -1,0 +1,39 @@
+# djarr's Chatterbox voice for Intel Arc GPUs (A-series, B570, B580), on
+# PyTorch's XPU build. Same API as the CPU/NVIDIA image.
+#
+# Needs the GPU passed in: devices: [/dev/dri:/dev/dri]
+#   docker build -f services/chatterbox/Dockerfile.xpu services/chatterbox
+FROM ubuntu:24.04
+ARG CHATTERBOX_REF=ab55923c27757c90cfcc407baa57dc25a7d25217
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    MODELS_DIR=/models HF_HOME=/models/hf CHATTERBOX_DEVICE=xpu SYCL_CACHE_PERSISTENT=1
+
+# Intel's GPU user-space drivers, same source as the ACE-Step Arc image.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends software-properties-common gpg-agent ca-certificates \
+ && add-apt-repository -y ppa:kobuk-team/intel-graphics \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libze-intel-gpu1 libze1 intel-opencl-icd \
+      python3 python3-venv python3-dev build-essential git libsndfile1 util-linux \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+ENV VIRTUAL_ENV=/opt/venv PATH=/opt/venv/bin:$PATH
+COPY requirements.txt .
+RUN python3 -m venv /opt/venv \
+ && pip install --upgrade pip \
+ && pip install torch torchaudio --index-url https://download.pytorch.org/whl/xpu \
+ && pip freeze | grep -E "^(torch|torchaudio)==" > /tmp/torch-pins.txt \
+ && sed -i 's/^numpy.*/numpy/' requirements.txt \
+ && pip install -c /tmp/torch-pins.txt -r requirements.txt \
+ && pip install --no-deps "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox@${CHATTERBOX_REF}" \
+ && python -c "import torch, chatterbox.tts_turbo, chatterbox.mtl_tts; print('torch', torch.__version__)"
+COPY djarr_chatterbox ./djarr_chatterbox
+# Runs as root, like the ACE-Step Arc image: /dev/dri belongs to the host's
+# render group, which the container can't see by name.
+RUN mkdir -p /models
+VOLUME /models
+EXPOSE 8030
+CMD ["uvicorn", "djarr_chatterbox.app:app", "--host", "0.0.0.0", "--port", "8030"]

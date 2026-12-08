@@ -1,7 +1,7 @@
 """HTTP API for the voice sidecar.
 
 POST /synthesize  {"text", "engine", "voice", "lang", "speed", "bed"?, "bed_level_db"?} -> audio/wav
-GET  /engines     which engines are installed
+GET  /engines     which engines are installed (and whether Chatterbox is up)
 GET  /health
 """
 
@@ -43,7 +43,12 @@ def health() -> dict:
 
 @app.get("/engines")
 def engines() -> dict:
-    return {name: {"available": engine.available()} for name, engine in ENGINES.items()}
+    out = {name: {"available": engine.available()} for name, engine in ENGINES.items()}
+    chatterbox = ENGINES.get("chatterbox")
+    if chatterbox is not None:
+        # False means lines go to Kokoro until the Chatterbox service is back.
+        out["chatterbox"]["reachable"] = chatterbox.reachable()
+    return out
 
 
 @app.post("/synthesize")

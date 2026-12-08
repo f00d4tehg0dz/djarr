@@ -71,11 +71,34 @@ If the brain is down or slow the music keeps going. The DJ falls back to short t
 
 | `VOICE_ENGINE` | What you get |
 | --- | --- |
-| `kokoro` | Most natural sounding. Falls back to Piper for languages Kokoro doesn't speak. |
+| `chatterbox` | The most realistic by a mile. 23 languages. Runs in its own container (see below). |
+| `kokoro` | Natural sounding and light. Falls back to Piper for languages Kokoro doesn't speak. |
 | `piper` | Lighter on CPU, more languages. |
 | `none` | No talking, just music. |
 
 Voices download on first use into the `models` volume.
+
+### Chatterbox
+
+Kokoro is good, but [Chatterbox](https://github.com/resemble-ai/chatterbox) actually sounds like a person on the radio. It's heavier, so it lives in its own container and you turn it on with a profile:
+
+```sh
+docker compose --profile chatterbox up -d          # any machine, CPU
+docker compose --profile chatterbox-nvidia up -d   # NVIDIA GPU
+docker compose --profile chatterbox-intel up -d    # Intel Arc (A-series, B570, B580)
+```
+
+Then pick **Chatterbox** under Admin → Voice (or per DJ, or per talk show character).
+
+How it works:
+
+- English uses Chatterbox Nano (110M). It runs fine on a CPU, a few seconds per DJ link. Every other language uses Chatterbox Multilingual (23 languages), which really wants a GPU.
+- Chatterbox copies a voice from a short clip. By default djarr makes that clip with the Kokoro voice you'd otherwise get (so `am_michael` under Chatterbox sounds like a much more alive `am_michael`). Kokoro has no German, so German DJs start from Kokoro's English voice.
+- Want a specific voice? Drop a clean 10 second WAV in `models/refs/<name>.wav` and set the voice to `<name>`. Only use a voice you've got the right to use, like your own.
+- If the Chatterbox container is down or still downloading its models, Kokoro reads the line instead, so the DJ never goes quiet. The system check at the top of Admin tells you which one is talking.
+- Chatterbox puts an inaudible watermark in everything it makes. That's Resemble's thing, not mine, and I'm fine with it.
+
+The first line after starting it is slow because the models download (about 1 GB for Nano, a few more for Multilingual) into the `models` volume.
 
 ## Updating
 
