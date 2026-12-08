@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Listen } from "../src/pages/Listen";
+import { Listen, viaThisSite } from "../src/pages/Listen";
 import { backend, browserStubs, FakeEventSource, onAir, station } from "./fake";
 
 const LYRICS = "[Verse 1]\nNeon on the water\n\n[Chorus]\nWe are golden";
@@ -26,7 +26,8 @@ describe("listener player", () => {
     // No station list when there is only the main station.
     expect(screen.queryByRole("navigation", { name: "Stations" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Tune in/ }));
-    expect(played[0]).toMatch(/^http:\/\/radio\.test\/stream\/radio\?t=\d+$/);
+    // Played from this page's own address, whatever PUBLIC_URL says.
+    expect(played[0]).toMatch(/^http:\/\/localhost:3000\/stream\/radio\?t=\d+$/);
     expect(await screen.findByRole("button", { name: /Stop/ })).toBeInTheDocument();
   });
 
@@ -208,5 +209,13 @@ describe("listener player", () => {
     // A live update on the station.
     act(() => FakeEventSource.last!.emit("station-on-air", { ...onAir("Blue in Green", { artist: "Miles Davis", trackId: 11 }), slot: 2 }));
     await waitFor(() => expect(document.querySelector(".hero .title")).toHaveTextContent("Blue in Green"));
+  });
+});
+
+describe("stream address", () => {
+  it("plays djarr's own streams from this page's address and leaves outside hosts alone", () => {
+    expect(viaThisSite("https://192.168.50.80:38480/stream/talk")).toBe("/stream/talk");
+    expect(viaThisSite("http://radio.test/stream/radio")).toBe("/stream/radio");
+    expect(viaThisSite("https://cdn.example.com/live.mp3")).toBe("https://cdn.example.com/live.mp3");
   });
 });

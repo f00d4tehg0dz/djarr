@@ -327,12 +327,27 @@ function channelExists(s: Station, c: Channel): boolean {
   return c === "radio";
 }
 
+/**
+ * Streams served by djarr's own edge (/stream/...) play from whatever address
+ * this page was opened on, so a PUBLIC_URL set to a LAN IP (or http instead
+ * of https) can't break listening through a domain or tunnel. Streams hosted
+ * somewhere else are left alone.
+ */
+export function viaThisSite(url: string): string {
+  try {
+    const u = new URL(url, location.href);
+    return u.pathname.startsWith("/stream/") ? `${u.pathname}${u.search}` : url;
+  } catch {
+    return url;
+  }
+}
+
 function streamFor(s: Station, c: Channel): string {
   const slot = slotOf(c);
-  if (slot) return s.stations?.find((x) => x.slot === slot)?.streamUrl ?? s.streamUrl;
-  if (c === "talk" && s.talk.enabled) return s.talk.streamUrl;
-  if (c === "ai" && s.ai.enabled) return s.ai.streamUrl;
-  return s.streamUrl;
+  if (slot) return viaThisSite(s.stations?.find((x) => x.slot === slot)?.streamUrl ?? s.streamUrl);
+  if (c === "talk" && s.talk.enabled) return viaThisSite(s.talk.streamUrl);
+  if (c === "ai" && s.ai.enabled) return viaThisSite(s.ai.streamUrl);
+  return viaThisSite(s.streamUrl);
 }
 
 function channelName(s: Station, c: Channel): string {
