@@ -48,6 +48,28 @@ export interface AiMusic {
 
 export type SongStatus = "brief" | "rendering" | "ready" | "failed";
 
+export interface ShowPreset {
+  blurb: string;
+  mix: string;
+  show: ShowTemplate;
+}
+
+export interface SystemCheck {
+  id: string;
+  name: string;
+  level: "ok" | "warn" | "bad" | "off";
+  detail: string;
+  fix?: string;
+}
+
+export interface EngineTrial {
+  state: "idle" | "running" | "failed" | "done";
+  step?: string;
+  error?: string;
+  seconds?: number;
+  elapsed?: number;
+}
+
 export interface AiPlaylist {
   id: number;
   label: string;
@@ -94,6 +116,8 @@ export interface ShowTemplate {
   host: TalkCharacter;
   guest: TalkCharacter | null;
   musicBreaks: boolean;
+  /** Songs per break; null fills the show's length with music. */
+  songsPerBreak: number | null;
   disclaimer: boolean;
 }
 
@@ -257,7 +281,8 @@ export function adminApi(password: string) {
     imaging: () => a<{ dir: string; jingles: string[]; beds: string[] }>("/api/admin/imaging"),
     talkEpisodes: () => a<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] }>("/api/admin/talk/episodes"),
     talkEpisode: (id: string) => a<{ title: string; transcript: { label: string; lines: { role: string; name: string; text: string }[] }[] }>(`/api/admin/talk/episodes/${id}`),
-    produce: (showId: string) => a<{ id: string }>("/api/admin/talk/produce", { method: "POST", body: JSON.stringify({ showId }) }),
+    produce: (showId: string, air = false) => a<{ id: string }>("/api/admin/talk/produce", { method: "POST", body: JSON.stringify({ showId, air }) }),
+    talkTemplates: () => a<{ items: ShowPreset[] }>("/api/admin/talk/templates"),
     airEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}/air`, { method: "POST" }),
     deleteEpisode: (id: string) => a<{ ok: boolean }>(`/api/admin/talk/episodes/${id}`, { method: "DELETE" }),
     ai: () =>
@@ -278,6 +303,15 @@ export function adminApi(password: string) {
     aiRenderNow: (on: boolean) => a<{ renderNow: boolean }>("/api/admin/ai/render-now", { method: "POST", body: JSON.stringify({ on }) }),
     aiDeleteSong: (id: number) => a<{ ok: boolean }>(`/api/admin/ai/songs/${id}`, { method: "DELETE" }),
     aiTestEngine: () => a<{ ok: boolean }>("/api/admin/ai/engine/test", { method: "POST" }),
+    checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
+    aiTrialStart: () => a<{ ok: boolean }>("/api/admin/ai/engine/trial", { method: "POST" }),
+    aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),
+    /** The finished test song, as a URL the page can play. */
+    aiTrialAudio: async () => {
+      const res = await fetch("/api/admin/ai/engine/trial.mp3", { headers: { authorization: `Bearer ${password}` } });
+      if (!res.ok) throw new HttpError(res.status, "No test song yet.");
+      return URL.createObjectURL(await res.blob());
+    },
     backups: () => a<{ items: { name: string; bytes: number; createdAt: string }[] }>("/api/admin/backups"),
     /** Download a backup file (fresh when no name is given) and hand it to the browser. */
     downloadBackup: async (name?: string) => {

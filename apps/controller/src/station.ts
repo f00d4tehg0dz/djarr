@@ -27,6 +27,8 @@ export class OnAirLog {
   /** Extra music stations, by slot. */
   currentStations = new Map<number, OnAir>();
   ai: { channel: AiMusicChannel; repo: AiMusicRepo } | null = null;
+  /** When playout last reported anything (for the system check). */
+  lastReportAt: number | null = null;
 
   constructor(
     private db: Db,
@@ -38,6 +40,7 @@ export class OnAirLog {
 
   /** Handle one report from playout: the metadata of the item that just started. */
   report(meta: Record<string, string>): OnAir {
+    this.lastReportAt = Date.now();
     if (meta.djarr_channel === "talk") return this.reportTalk(meta);
     if (meta.djarr_channel === "ai") return this.reportAi(meta);
     const station = meta.djarr_channel?.match(/^station-(\d+)$/);

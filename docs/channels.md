@@ -69,7 +69,30 @@ How an episode gets made (12 hours ahead of its slot by default):
 3. The voice sidecar records every line, with different voices per character where the language has them.
 4. Lines are stitched into one file per segment, and songs from your library fill the gaps.
 
-At airtime it plays on the talk stream. Between shows the channel replays recent episodes, or plays music if you turn reruns off. In the console you can read any script, put an episode on air right now, or make a new one on demand.
+At airtime it cuts straight in on the talk stream (it doesn't wait for the song that's playing to end). Between shows the channel replays recent episodes, or plays music if you turn reruns off. In the console you can read any script, put an episode on air right now, or hit **Make one and air it** and it goes on by itself the moment it's recorded.
+
+### Show templates
+
+![Show templates](assets/screenshots/talk-templates.png)
+
+Don't want to write a show from scratch? **Add a show from a template** opens a gallery of ready-made shows, all original with made-up casts:
+
+| Show | Format | Feel |
+| --- | --- | --- |
+| Talk It Out | Call-in advice | Balanced |
+| The Late Shift | Two night-owl hosts | Talk-heavy |
+| Kitchen Table Science | Host and a physicist | Balanced |
+| Second Spin | Music chat with a record-shop owner | Music-heavy |
+| Fix-It Hour | Call-in DIY help | Balanced |
+| The Recipe Line | Call-in cooking questions | Balanced |
+| The Campfire | Original spooky stories | Talk-heavy |
+| Word Nerds | Word origins and idioms | Talk-heavy |
+| The Dugout | Sports talk, no scores | Balanced |
+| The Slow Hour | One host, chill reflections | Music-heavy |
+
+Add one, tweak the names and premise if you like, save, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
+
+**Music between segments** sets the talk/music mix. "Enough to fill" pads the episode out to the show's length with songs (mostly music). "1 song per break" keeps it talky; the episode just ends early and the channel carries on with reruns or music. "None" is straight talk.
 
 On a CPU only box a 90 minute episode (about 40 minutes of speech) takes roughly 15 to 40 minutes to write and record, which is why it happens hours early.
 
@@ -87,6 +110,8 @@ How a playlist gets made:
 4. **Rotation.** The first playlist goes live as soon as its first song is ready. After that the next playlist starts 7 days before the 30 day rotation and swaps in on day 30. Old playlists are archived (keeps 3) or deleted, your call.
 
 The channel never falls back to your library. It stays quiet until a song is ready.
+
+**Make a test song** (next to Test the engine) renders one 15 second song straight away, ignoring the night window, and plays it in the console. If it fails you get the engine's actual error, which is the fastest way to tell a missing model from a GPU that's out of memory.
 
 ### Running the music model
 

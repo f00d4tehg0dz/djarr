@@ -109,7 +109,14 @@ if env("TALK_ENABLED", "true") == "true" then
   talk_queue = request.queue(id="talk")
   talk_safety = playlist(id="talk_safety", mode="randomize", reload_mode="watch", music_dir)
   talk_safety = metadata.map(fun (_) -> [("djarr_kind", "safety")], talk_safety)
-  talk = fallback(id="talk_channel", track_sensitive=true, [talk_queue, talk_safety])
+  talk_main = fallback(id="talk_main", track_sensitive=true, [talk_queue, talk_safety])
+  # "Air now" and the start of a scheduled show cut in straight away through
+  # this queue instead of waiting for the current song to end.
+  talk_now = request.queue(id="talk_now")
+  # Once the cut-in starts, drop the interrupted song so the show carries
+  # on from its own queue afterwards instead of finishing that song.
+  talk_now.on_track(synchronous=false, fun (_) -> talk_main.skip())
+  talk = fallback(id="talk_channel", track_sensitive=false, [talk_now, talk_main])
   talk = metadata.map(fun (_) -> [("djarr_channel", "talk")], talk)
   talk.on_track(synchronous=false, fun (m) -> report(m))
   talk = amplify(1., override="liq_amplify", talk)
@@ -126,7 +133,24 @@ if env("TALK_ENABLED", "true") == "true" then
       res.json({queued=true, length=talk_queue.length()})
     end
   end
+  # Cut in now: drop whatever was waiting (old songs, a rerun), play this
+  # item at once, and skip the song that was interrupted so it doesn't pick
+  # up halfway through afterwards.
+  def talk_cut(req, res) =
+    uri = string.trim(req.body())
+    if uri == "" then
+      res.status_code(400)
+      res.json({error="empty uri"})
+    else
+      talk_queue.set_queue([])
+      talk_now.set_queue([])
+      talk_now.push.uri(uri)
+      log.important("talk: cutting in now")
+      res.json({queued=true, length=talk_queue.length()})
+    end
+  end
   harbor.http.register(port=harbor_port, method="POST", "/talk/queue", talk_push)
+  harbor.http.register(port=harbor_port, method="POST", "/talk/now", talk_cut)
   harbor.http.register(port=harbor_port, method="GET", "/talk/queue", fun (_, res) -> res.json({length=talk_queue.length()}))
 
   output.icecast(

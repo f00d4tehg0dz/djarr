@@ -213,8 +213,12 @@ export class EpisodeProducer {
       // 4. Fill the slot with music between segments.
       const talkSeconds = talk.reduce((n, t) => n + t.seconds, 0);
       const targetSeconds = show.durationMinutes * 60;
-      const songs = show.musicBreaks ? Math.max(0, Math.round((targetSeconds - talkSeconds) / this.deps.avgSongSeconds())) : 0;
       const gaps = Math.max(1, talk.length - 1);
+      const songs = !show.musicBreaks
+        ? 0
+        : show.songsPerBreak !== null
+          ? show.songsPerBreak * gaps
+          : Math.max(0, Math.round((targetSeconds - talkSeconds) / this.deps.avgSongSeconds()));
       const items: ManifestItem[] = [];
       for (const [i, t] of talk.entries()) {
         items.push(t);

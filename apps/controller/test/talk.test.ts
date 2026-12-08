@@ -7,7 +7,8 @@ import { loadConfig } from "../src/config.js";
 import { languagePack } from "../src/i18n.js";
 import { occurrences } from "../src/talk/channel.js";
 import { Casting, toLines } from "../src/talk/producer.js";
-import { CALL_IN_SHOW } from "../src/talk/shows.js";
+import { CALL_IN_SHOW, ShowTemplate } from "../src/talk/shows.js";
+import { SHOW_PRESETS } from "../src/talk/templates.js";
 import { encodeWav, joinClips, parseWav } from "../src/talk/wav.js";
 import { Settings } from "../src/settings.js";
 
@@ -30,6 +31,19 @@ describe("wav", () => {
 
   it("rejects things that aren't WAV", () => {
     expect(() => parseWav(new TextEncoder().encode("hello world, not audio"))).toThrow(/not a WAV/);
+  });
+});
+
+describe("show templates", () => {
+  it("are all valid shows with unique ids", () => {
+    for (const p of SHOW_PRESETS) expect(() => ShowTemplate.parse(p.show), p.show.id).not.toThrow();
+    expect(new Set(SHOW_PRESETS.map((p) => p.show.id)).size).toBe(SHOW_PRESETS.length);
+  });
+
+  it("are served to the console", async () => {
+    const t = await talkStation({ brain: true });
+    const res = await t.server.inject({ url: "/api/admin/talk/templates", headers: { authorization: "Bearer pw" } });
+    expect(res.json().items.length).toBe(SHOW_PRESETS.length);
   });
 });
 
@@ -105,7 +119,7 @@ async function talkStation(opts: { brain: boolean }) {
   const queues: Record<string, number> = { "/queue": 5, "/talk/queue": 0 };
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const u = new URL(String(url));
-    if (u.pathname.endsWith("/queue")) {
+    if (u.pathname.endsWith("/queue") || u.pathname.endsWith("/now")) {
       if (init?.method === "POST") {
         pushed.push({ url: u.pathname, body: String(init.body) });
         return Response.json({ queued: true });
@@ -165,6 +179,28 @@ describe("talk channel", () => {
     expect(voices.size).toBeGreaterThanOrEqual(3);
   });
 
+  it("plays a fixed number of songs per break when the show asks for it", async () => {
+    const t = await talkStation({ brain: true });
+    const id = t.app.producer.enqueue({ ...CALL_IN_SHOW, songsPerBreak: 1 });
+    await t.app.producer.idle();
+    const items = t.app.episodes.get(id)!.manifest!.items;
+    // Opening, call, close: two breaks of one song each.
+    expect(items.map((i) => i.kind)).toEqual(["talk", "music", "talk", "music", "talk"]);
+  });
+
+  it("airs an episode by itself once it's made, when asked", async () => {
+    const t = await talkStation({ brain: true });
+    const res = await t.server.inject({ method: "POST", url: "/api/admin/talk/produce", headers: { authorization: "Bearer pw" }, payload: { showId: CALL_IN_SHOW.id, air: true } });
+    expect(res.statusCode).toBe(202);
+    await t.app.producer.idle();
+    for (let i = 0; i < 20 && !t.pushed.length; i++) {
+      await t.app.talk.tick();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect(t.pushed[0]!.url).toBe("/talk/now");
+    expect(t.app.talk.nowAiring()?.episodeId).toBe(res.json().id);
+  });
+
   it("fails clearly without a brain", async () => {
     const t = await talkStation({ brain: false });
     const id = t.app.producer.enqueue(CALL_IN_SHOW);
@@ -179,9 +215,13 @@ describe("talk channel", () => {
     const id = t.app.producer.enqueue({ ...CALL_IN_SHOW, durationMinutes: 10 });
     await t.app.producer.idle();
     expect(t.app.talk.airNow(id)).toBe(true);
-    await t.app.talk.tick();
-    await t.app.talk.tick();
-    expect(t.pushed.every((p) => p.url === "/talk/queue")).toBe(true);
+    for (let i = 0; i < 20 && t.pushed.length < 2; i++) {
+      await t.app.talk.tick();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    // The opening cuts in at once; the rest queues behind it.
+    expect(t.pushed[0]!.url).toBe("/talk/now");
+    expect(t.pushed.slice(1).every((p) => p.url === "/talk/queue")).toBe(true);
     expect(t.pushed[0]!.body).toMatch(/djarr_kind="talk".*djarr_channel="talk".*title="Talk It Out: Opening".*liq_disable_autocue="true".*\.wav$/);
     expect(t.pushed[1]!.body).toMatch(/djarr_kind="track".*djarr_channel="talk".*:\/music\/\d\.mp3$/);
 

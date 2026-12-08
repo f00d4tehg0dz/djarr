@@ -85,6 +85,8 @@ export class TalkChannel {
   /** What's airing: an episode and the next item to queue. */
   private program: { episode: Episode; next: number; slotKey: string | null } | null = null;
   private manual: string | null = null;
+  /** An episode being made that should go on air as soon as it's ready. */
+  private pendingAir: string | null = null;
   private airedSlots = new Set<string>();
   private lastSweep = 0;
 
@@ -124,12 +126,18 @@ export class TalkChannel {
     return occurrences(t.talk.schedule, t.talk.shows, t.station.timezone, this.now(), horizonHours);
   }
 
-  /** Put an episode on air at the next item boundary. */
+  /** Put an episode on air straight away (it cuts in on the next tick). */
   airNow(episodeId: string): boolean {
     const ep = this.deps.repo.get(episodeId);
     if (!ep || ep.status !== "ready") return false;
     this.manual = episodeId;
+    void this.tick();
     return true;
+  }
+
+  /** Air this episode the moment it's ready (it's still being made). */
+  airWhenReady(episodeId: string): void {
+    this.pendingAir = episodeId;
   }
 
   nowAiring(): { episodeId: string; title: string; show: string; slotKey: string | null } | null {
@@ -144,10 +152,25 @@ export class TalkChannel {
       const s = this.deps.settings.get();
       if (!s.talk.enabled) return;
       this.produceAhead();
+      if (this.pendingAir) {
+        const ep = this.deps.repo.get(this.pendingAir);
+        if (!ep || ep.status === "failed") this.pendingAir = null;
+        else if (ep.status === "ready") {
+          this.manual = ep.id;
+          this.pendingAir = null;
+        }
+      }
       await this.sweep(s.talk.keepEpisodes);
+      // A manual "air now" or a show whose slot just began cuts in at once.
+      const start = this.takeStart();
+      if (start) {
+        this.begin(start.episode, start.slotKey);
+        await this.queueNext(true);
+        return;
+      }
       // Keep two items waiting so playout never runs dry between segments.
       const waiting = await this.deps.playout.queueLength();
-      if (waiting < 2) await this.queueNext();
+      if (waiting < 2) await this.queueNext(false);
     } catch (err) {
       this.deps.log.warn(`Talk tick failed: ${(err as Error).message}`);
     } finally {
@@ -166,27 +189,30 @@ export class TalkChannel {
     }
   }
 
-  private async queueNext(): Promise<void> {
+  /** An episode that should start now: "air now" wins, then a live slot. */
+  private takeStart(): { episode: Episode; slotKey: string | null } | null {
     const { repo } = this.deps;
-    const now = this.now();
-    // 1. A manual "air now" wins.
     if (this.manual) {
       const ep = repo.get(this.manual);
       this.manual = null;
-      if (ep?.status === "ready") this.begin(ep, null);
+      if (ep?.status === "ready") return { episode: ep, slotKey: null };
     }
-    // 2. A scheduled show whose slot is live starts as soon as its episode is ready.
+    const now = this.now();
     const live = this.schedule(1).find((o) => o.start <= now && now < o.end);
     if (live && !this.airedSlots.has(live.key)) {
       const ep = repo.forSlot(live.key);
       if (ep?.status === "ready") {
         this.airedSlots.add(live.key);
-        this.begin(ep, live.key);
+        return { episode: ep, slotKey: live.key };
       }
     }
-    // 3. Otherwise keep going, or start a rerun.
+    return null;
+  }
+
+  private async queueNext(cut: boolean): Promise<void> {
+    // Keep going, or start a rerun.
     if (!this.program || this.program.next >= (this.program.episode.manifest?.items.length ?? 0)) {
-      const rerun = this.deps.settings.get().talk.reruns ? repo.nextRerun(this.program?.episode.id ?? null) : undefined;
+      const rerun = this.deps.settings.get().talk.reruns ? this.deps.repo.nextRerun(this.program?.episode.id ?? null) : undefined;
       this.program = null;
       if (rerun) this.begin(rerun, null);
       else return; // playout plays music
@@ -194,23 +220,24 @@ export class TalkChannel {
     const p = this.program!;
     const item = p.episode.manifest!.items[p.next]!;
     p.next++;
-    await this.push(p.episode, item);
+    await this.push(p.episode, item, cut);
   }
 
   private begin(ep: Episode, slotKey: string | null): void {
     this.program = { episode: ep, next: 0, slotKey };
     this.deps.repo.markAired(ep.id);
     this.deps.log.info(`Talk: on air "${ep.manifest?.showTitle}: ${ep.title}"${slotKey ? "" : " (rerun or manual)"}`);
+    if (!ep.manifest?.items.length) this.deps.log.warn(`Talk: "${ep.title}" has nothing to play.`);
   }
 
-  private async push(ep: Episode, item: ManifestItem): Promise<void> {
+  private async push(ep: Episode, item: ManifestItem, cut = false): Promise<void> {
     const m = ep.manifest!;
     const show = this.deps.settings.get().talk.shows.find((s) => s.id === m.showId);
     const host = show?.host.name ?? "";
     const id = randomUUID();
     if (item.kind === "talk") {
       this.prepared.set(id, { kind: "talk", episodeId: ep.id, show: m.showTitle, host, title: `${m.showTitle}: ${ep.title}`, artist: host, label: item.label, track: null });
-      await this.deps.playout.push({
+      const queued = {
         path: item.file,
         meta: {
           djarr_kind: "talk",
@@ -221,12 +248,16 @@ export class TalkChannel {
           liq_disable_autocue: "true",
           liq_cross_duration: "0.1",
         },
-      });
+      };
+      if (cut) await this.deps.playout.cut(queued);
+      else await this.deps.playout.push(queued);
     } else {
       const track = this.pickSong();
       if (!track) return; // empty library: go straight on to the next segment
       this.prepared.set(id, { kind: "track", episodeId: ep.id, show: m.showTitle, host, title: track.title, artist: track.artist, label: null, track });
-      await this.deps.playout.push({ path: this.deps.library.playable(track.path), meta: { djarr_kind: "track", djarr_id: id, djarr_channel: "talk" } });
+      const queued = { path: this.deps.library.playable(track.path), meta: { djarr_kind: "track", djarr_id: id, djarr_channel: "talk" } };
+      if (cut) await this.deps.playout.cut(queued);
+      else await this.deps.playout.push(queued);
     }
     while (this.prepared.size > 50) this.prepared.delete(this.prepared.keys().next().value as string);
   }

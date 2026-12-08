@@ -255,7 +255,8 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | --- | --- |
 | `GET /api/admin/talk/episodes` | The last 50 episodes with status and progress, plus what's being made and what's airing |
 | `GET /api/admin/talk/episodes/:id` | One episode with its full transcript |
-| `POST /api/admin/talk/produce` | Make an episode now. Body `{ "showId": "talk-it-out" }`. `202` with the new id. Needs a brain. |
+| `POST /api/admin/talk/produce` | Make an episode now. Body `{ "showId": "talk-it-out", "air": false }`. With `air: true` it goes on air by itself once ready. `202` with the new id. Needs a brain. |
+| `GET /api/admin/talk/templates` | The show template gallery: `{ items: [{ blurb, mix, show }] }` |
 | `POST /api/admin/talk/episodes/:id/air` | Put a ready episode on air now |
 | `DELETE /api/admin/talk/episodes/:id` | Delete an episode and its audio. `409` if it's being made or on air. |
 
@@ -274,6 +275,10 @@ Episode status goes `queued` → `writing` → `rendering` → `ready`, or `fail
 | `DELETE /api/admin/ai/songs/:id` | Delete one song. `409` while it's rendering. |
 | `POST /api/admin/ai/render-now` | Render outside the nightly window until the playlist is done. Body `{ "on": false }` turns it back off. |
 | `POST /api/admin/ai/engine/test` | `{ ok }`, whether ACE-Step answers |
+| `POST /api/admin/ai/engine/trial` | Start a 15 second test song right now. `409` if one is already going |
+| `GET /api/admin/ai/engine/trial` | `{ state: idle\|running\|failed\|done, step?, error?, seconds? }` |
+| `GET /api/admin/ai/engine/trial.mp3` | The finished test song |
+| `GET /api/admin/checks` | The system check: `{ items: [{ id, name, level: ok\|warn\|bad\|off, detail, fix? }] }` |
 
 ### Backups
 

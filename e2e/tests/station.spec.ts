@@ -98,6 +98,10 @@ test("the talk and AI channels come on air when switched on", async ({ page, req
     return eps.items[0]?.status;
   }, { timeout: 120_000 }).toBe("ready");
   expect(isMp3(await streamBytes(request, baseURL!, "talk"))).toBe(true);
+  // Air now cuts in within seconds instead of waiting for queued songs.
+  const eps = await (await request.get("/api/admin/talk/episodes", { headers: { authorization: `Bearer ${ADMIN}` } })).json();
+  await request.post(`/api/admin/talk/episodes/${eps.items[0].id}/air`, { headers: { authorization: `Bearer ${ADMIN}` } });
+  await expect.poll(async () => (await (await request.get("/api/talk/now-playing")).json()).onAir?.kind ?? null, { timeout: 20_000 }).toBe("talk");
 
   // The player shows all three channels.
   await page.goto("/");

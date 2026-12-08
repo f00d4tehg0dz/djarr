@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { EpisodeSummary, ShowTemplate, TalkCharacter } from "../api";
+import type { EpisodeSummary, ShowPreset, ShowTemplate, TalkCharacter } from "../api";
 import type { SectionProps } from "./sections";
 import { Area, Check, ListField, Num, Select, Text } from "./fields";
 
@@ -22,9 +22,14 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
   const talk = s.talk;
   const [episodes, setEpisodes] = useState<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [presets, setPresets] = useState<ShowPreset[]>([]);
+  const [gallery, setGallery] = useState(false);
+  const [pasting, setPasting] = useState<string | null>(null);
+  const [showMsg, setShowMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [transcript, setTranscript] = useState<{ title: string; transcript: { label: string; lines: { name: string; text: string }[] }[] } | null>(null);
 
   const load = useCallback(() => void admin.talkEpisodes().then(setEpisodes).catch(() => undefined), [admin]);
+  useEffect(() => void admin.talkTemplates().then((r) => setPresets(r.items)).catch(() => undefined), [admin]);
   useEffect(() => {
     load();
     const timer = setInterval(load, 5000);
@@ -33,6 +38,37 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
 
   const setTalk = (patch: Partial<typeof talk>) => put("talk", { ...talk, ...patch });
   const updateShow = (i: number, patch: Partial<ShowTemplate>) => setTalk({ shows: talk.shows.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  /** Add a show (from the gallery or pasted JSON) with an id that doesn't clash. */
+  const addShow = (show: ShowTemplate) => {
+    const base = (show.id || show.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 34) || "show";
+    let id = base;
+    for (let n = 2; talk.shows.some((x) => x.id === id); n++) id = `${base}-${n}`;
+    setTalk({ shows: [...talk.shows, { ...show, id }] });
+    setShowMsg({ ok: true, text: `Added “${show.title}” above. Save changes, then make an episode.` });
+  };
+  const importShow = (text: string) => {
+    try {
+      const raw = JSON.parse(text) as Partial<ShowTemplate>;
+      if (!raw.title || !raw.host?.name) throw new Error("It needs at least a title and a host name.");
+      addShow({
+        id: raw.id ?? "",
+        title: raw.title,
+        format: raw.format === "call-in" ? "call-in" : "conversation",
+        premise: raw.premise ?? "",
+        durationMinutes: raw.durationMinutes ?? 60,
+        segments: raw.segments ?? 4,
+        topics: raw.topics ?? [],
+        host: { name: raw.host.name, description: raw.host.description ?? "", voiceEngine: raw.host.voiceEngine ?? "", voice: raw.host.voice ?? "" },
+        guest: raw.guest ? { name: raw.guest.name, description: raw.guest.description ?? "", voiceEngine: raw.guest.voiceEngine ?? "", voice: raw.guest.voice ?? "" } : null,
+        musicBreaks: raw.musicBreaks ?? true,
+        songsPerBreak: raw.songsPerBreak ?? null,
+        disclaimer: raw.disclaimer ?? true,
+      });
+      setPasting(null);
+    } catch (err) {
+      setShowMsg({ ok: false, text: `That isn't a show: ${(err as Error).message}` });
+    }
+  };
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -78,11 +114,34 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
           <CharacterFields label="Host" c={show.host} onChange={(host) => updateShow(i, { host })} />
           <Check label="Second voice (resident expert or co-host)" value={show.guest !== null} onChange={(on) => updateShow(i, { guest: on ? { name: "Guest", description: "", voiceEngine: "", voice: "" } : null })} />
           {show.guest && <CharacterFields label="Second voice" c={show.guest} onChange={(guest) => updateShow(i, { guest })} />}
-          <Check label="Music between segments" value={show.musicBreaks} onChange={(musicBreaks) => updateShow(i, { musicBreaks })} />
+          <Select
+            label="Music between segments"
+            value={!show.musicBreaks ? "none" : show.songsPerBreak === null ? "fill" : String(show.songsPerBreak)}
+            onChange={(v) =>
+              updateShow(i, v === "none" ? { musicBreaks: false } : { musicBreaks: true, songsPerBreak: v === "fill" ? null : Number(v) })
+            }
+            options={[
+              { value: "fill", label: `Enough to fill ${show.durationMinutes} minutes (mostly music)` },
+              { value: "1", label: "1 song per break (talk-heavy)" },
+              { value: "2", label: "2 songs per break" },
+              { value: "3", label: "3 songs per break" },
+              { value: "4", label: "4 songs per break" },
+              { value: "none", label: "None: straight talk" },
+            ]}
+          />
           <Check label="Say on air that it's entertainment and the cast is fictional (recommended)" value={show.disclaimer} onChange={(disclaimer) => updateShow(i, { disclaimer })} />
           <div className="row">
-            <button style={{ flex: "0 0 auto" }} className="primary" onClick={() => void run(() => admin.produce(show.id), "Making an episode. Save first if you changed the show.")}>
-              Make an episode now
+            <button style={{ flex: "0 0 auto" }} className="primary" onClick={() => void run(() => admin.produce(show.id, true), "Making an episode. It goes on air by itself when it's ready.")}>
+              Make one and air it
+            </button>
+            <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.produce(show.id), "Making an episode. Save first if you changed the show.")}>
+              Make an episode
+            </button>
+            <button
+              style={{ flex: "0 0 auto" }}
+              onClick={() => void run(() => navigator.clipboard.writeText(JSON.stringify(show, null, 2)), "Copied the show as JSON. Paste it into another djarr, or share it.")}
+            >
+              Copy as JSON
             </button>
             <button style={{ flex: "0 0 auto" }} onClick={() => setTalk({ shows: talk.shows.filter((_, j) => j !== i), schedule: talk.schedule.filter((x) => x.showId !== show.id) })}>
               Remove show
@@ -91,22 +150,44 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
         </div>
       ))}
       <div className="row" style={{ margin: ".8rem 0 1.4rem" }}>
+        <button style={{ flex: "0 0 auto" }} className={gallery ? "" : "primary"} onClick={() => setGallery(!gallery)}>
+          {gallery ? "Hide templates" : "Add a show from a template"}
+        </button>
         <button
           style={{ flex: "0 0 auto" }}
-          onClick={() => {
-            let id = "new-show";
-            for (let n = 2; talk.shows.some((x) => x.id === id); n++) id = `new-show-${n}`;
-            setTalk({
-              shows: [
-                ...talk.shows,
-                { id, title: "New show", format: "conversation", premise: "", durationMinutes: 60, segments: 4, topics: [], host: { name: "Host", description: "", voiceEngine: "", voice: "" }, guest: null, musicBreaks: true, disclaimer: true },
-              ],
-            });
-          }}
+          onClick={() =>
+            addShow({ id: "new-show", title: "New show", format: "conversation", premise: "", durationMinutes: 60, segments: 4, topics: [], host: { name: "Host", description: "", voiceEngine: "", voice: "" }, guest: null, musicBreaks: true, songsPerBreak: null, disclaimer: true })
+          }
         >
-          Add a show
+          Start from scratch
         </button>
+        <button style={{ flex: "0 0 auto" }} onClick={() => setPasting(pasting === null ? "" : null)}>Paste a show (JSON)</button>
       </div>
+      {showMsg && <div className={`status ${showMsg.ok ? "ok" : "bad"}`} style={{ marginBottom: ".8rem" }}>{showMsg.text}</div>}
+      {pasting !== null && (
+        <div className="card">
+          <Area label="Show JSON (from Copy as JSON)" value={pasting} onChange={setPasting} />
+          <button className="primary" disabled={!pasting.trim()} onClick={() => importShow(pasting)}>Add this show</button>
+        </div>
+      )}
+      {gallery && (
+        <div className="template-grid">
+          {presets.map((p) => (
+            <div className="card template" key={p.show.id}>
+              <div className="row" style={{ alignItems: "baseline" }}>
+                <strong style={{ flex: "1 1 auto" }}>{p.show.title}</strong>
+                <span className="chip" style={{ flex: "0 0 auto" }}>{p.mix}</span>
+              </div>
+              <p className="muted" style={{ margin: ".3rem 0 .6rem" }}>{p.blurb}</p>
+              <div className="muted" style={{ fontSize: ".85em", marginBottom: ".6rem" }}>
+                {p.show.format === "call-in" ? "Call-in" : "Conversation"} · {p.show.durationMinutes} min · {p.show.host.name}
+                {p.show.guest ? ` & ${p.show.guest.name}` : ""}
+              </div>
+              <button onClick={() => addShow(p.show)}>{talk.shows.some((x) => x.id === p.show.id) ? "Add another" : "Add"}</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <h2>Weekly schedule</h2>
       <p className="muted" style={{ marginTop: 0 }}>Times are in {s.station.timezone}. Each show runs for its length from the start time.</p>
@@ -157,7 +238,7 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
             </div>
             {e.status === "ready" && (
               <>
-                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It goes on air after the current segment.")}>Air now</button>
+                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It cuts in on the talk channel now.")}>Air now</button>
                 <button style={{ flex: "0 0 auto" }} onClick={() => void admin.talkEpisode(e.id).then(setTranscript)}>Script</button>
               </>
             )}

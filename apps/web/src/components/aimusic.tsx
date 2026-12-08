@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AiPlaylist, AiSong } from "../api";
+import type { AiPlaylist, AiSong, EngineTrial } from "../api";
 import type { SectionProps } from "./sections";
 import { Check, ListField, Num, Text } from "./fields";
 
@@ -20,6 +20,29 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [open, setOpen] = useState<{ playlist: AiPlaylist; songs: AiSong[] } | null>(null);
   const [lyrics, setLyrics] = useState<AiSong | null>(null);
+  const [trial, setTrial] = useState<EngineTrial | null>(null);
+  const [trialAudio, setTrialAudio] = useState<string | null>(null);
+
+  // While a test song is being made, check on it every few seconds.
+  useEffect(() => {
+    if (trial?.state !== "running") return;
+    const timer = setInterval(async () => {
+      const t = await admin.aiTrial().catch(() => null);
+      if (!t) return;
+      setTrial(t);
+      if (t.state === "done") setTrialAudio(await admin.aiTrialAudio().catch(() => null));
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [trial?.state, admin]);
+  const startTrial = async () => {
+    setTrialAudio(null);
+    try {
+      await admin.aiTrialStart();
+    } catch {
+      // Already running: just follow it.
+    }
+    setTrial(await admin.aiTrial());
+  };
 
   const load = useCallback(() => void admin.ai().then(setStatus).catch(() => undefined), [admin]);
   useEffect(() => {
@@ -96,8 +119,19 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
         <button style={{ flex: "0 0 auto" }} onClick={() => void run(async () => { if (!(await admin.aiTestEngine()).ok) throw new Error("The engine didn't answer. Save first if you changed the URL."); }, "The engine is online.")}>
           Test the engine
         </button>
+        <button style={{ flex: "0 0 auto" }} disabled={trial?.state === "running"} onClick={() => void startTrial()}>
+          Make a test song
+        </button>
         <span className={status?.engine.online ? "ok" : "muted"}>{status ? (status.engine.online ? "Online" : "Offline") : ""}</span>
       </div>
+      {trial && trial.state !== "idle" && (
+        <div className={`status ${trial.state === "failed" ? "bad" : trial.state === "done" ? "ok" : ""}`} style={{ marginBottom: "1rem" }}>
+          {trial.state === "running" && <>{trial.step}… The first song after a restart also loads the models, so give it a few minutes.</>}
+          {trial.state === "failed" && <>The test song failed after {trial.seconds}s: {trial.error}</>}
+          {trial.state === "done" && <>It works. 15 seconds of music took {trial.seconds}s.</>}
+          {trialAudio && <audio controls src={trialAudio} style={{ display: "block", width: "100%", marginTop: ".5rem" }} />}
+        </div>
+      )}
 
       <h2>Playlists</h2>
       {message && <div className={`status ${message.ok ? "ok" : "bad"}`}>{message.text}</div>}

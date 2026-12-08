@@ -1,3 +1,4 @@
+import { EngineTrial } from "./aimusic/trial.js";
 import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +35,7 @@ import { VoiceClient } from "./voice.js";
 
 export interface App {
   config: Config;
+  fetchImpl: typeof fetch;
   db: Db;
   settings: SettingsStore;
   tracks: TrackRepo;
@@ -49,6 +51,7 @@ export interface App {
   episodes: EpisodeRepo;
   producer: EpisodeProducer;
   aiMusic: AiMusicChannel;
+  engineTrial: EngineTrial;
   aiSongs: AiMusicRepo;
   stations: StationsLoop;
   art: AlbumArt;
@@ -134,13 +137,14 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     fetchImpl,
   });
   onAir.ai = { channel: aiMusic, repo: aiSongs };
+  const engineTrial = new EngineTrial(() => aiMusic.engine());
 
   // Extra music stations: library songs by genre, artist or decade, one mount each.
   const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl });
   const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
 
   const app: App = {
-    config, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, aiSongs, stations, art,
+    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art,
     billing: selfHostedBilling,
     backups: new AutoBackup(db, join(config.DATA_DIR, "backups"), server.log),
     restart:

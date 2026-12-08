@@ -32,6 +32,12 @@ export const ShowTemplate = z.object({
   guest: Character.nullable().default(null),
   /** Songs between segments, so a 90-minute show isn't 90 minutes of talk. */
   musicBreaks: z.boolean().default(true),
+  /**
+   * How many songs per break. null spreads enough songs to fill the show's
+   * length; a number plays exactly that many, so talk-heavy shows stay
+   * talk-heavy (and finish early; the channel carries on after).
+   */
+  songsPerBreak: z.number().int().min(0).max(10).nullable().default(null),
   /** Speak the station language's "this is entertainment, not advice" line at the top and bottom. */
   disclaimer: z.boolean().default(true),
 });
@@ -76,5 +82,6 @@ export const CALL_IN_SHOW: ShowTemplate = {
     voice: "",
   },
   musicBreaks: true,
+  songsPerBreak: null,
   disclaimer: true,
 };
