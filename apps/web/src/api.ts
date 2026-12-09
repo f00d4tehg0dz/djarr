@@ -208,7 +208,7 @@ export interface HistoryItem {
 export interface LibraryVoice {
   id: string;
   name: string;
-  kind: "kokoro" | "clip";
+  kind: "kokoro" | "clip" | "builtin";
   lang?: string;
   accent?: string;
   gender?: "female" | "male";
@@ -331,7 +331,7 @@ export function adminApi(password: string) {
     hits: () => a<HitsStatus>("/api/admin/hits"),
     hitsRefresh: (force: boolean) => a<{ started: boolean }>("/api/admin/hits/refresh", { method: "POST", body: JSON.stringify({ force }) }),
     checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
-    voices: () => a<{ kokoro: LibraryVoice[]; clips: LibraryVoice[] }>("/api/admin/voices"),
+    voices: () => a<{ kokoro: LibraryVoice[]; clips: LibraryVoice[]; builtin?: LibraryVoice[] }>("/api/admin/voices"),
     saveClip: (name: string, audio: string) => a<{ id: string; seconds: number }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ audio }) }),
     deleteClip: (name: string) => a<{ ok: boolean }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "DELETE" }),
     /** A short sample in the given voice, as a URL the page can play. */

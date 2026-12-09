@@ -25,7 +25,8 @@ log = logging.getLogger("djarr.chatterbox")
 EN_MODEL = os.environ.get("CHATTERBOX_EN_MODEL", "auto")  # auto | nano | turbo | multilingual
 MTL_MODEL = os.environ.get("CHATTERBOX_MTL_MODEL", "v3")
 DEVICE = os.environ.get("CHATTERBOX_DEVICE", "auto")  # auto | cpu | cuda | xpu | mps
-MAX_CHUNK = int(os.environ.get("CHATTERBOX_MAX_CHUNK", "280"))
+# Longer chunks keep the read flowing; each new chunk restarts the model's intonation.
+MAX_CHUNK = int(os.environ.get("CHATTERBOX_MAX_CHUNK", "400"))
 GAP_SECONDS = 0.12
 
 # The Multilingual model's languages.

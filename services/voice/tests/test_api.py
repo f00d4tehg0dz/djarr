@@ -101,7 +101,7 @@ def test_chatterbox_gets_a_kokoro_made_reference(tmp_path, monkeypatch):
     assert made[0].lang == "en"
     cb.synthesize(req)
     assert len(made) == 1
-    assert (tmp_path / "refs" / "kokoro-af_heart-en.wav").exists()
+    assert (tmp_path / "refs" / "kokoro-v2-af_heart-en.wav").exists()
 
 
 def test_chatterbox_uses_your_own_clip(tmp_path, monkeypatch):
@@ -173,6 +173,7 @@ def test_voice_library_lists_kokoro_and_your_clips(tmp_path, monkeypatch):
     assert michael == {"id": "am_michael", "name": "Michael", "lang": "en", "accent": "American English", "gender": "male", "kind": "kokoro"}
     assert {v["lang"] for v in body["kokoro"]} >= {"en", "es", "fr", "ja", "pt", "it", "hi", "zh"}
     assert body["clips"] == []
+    assert body["builtin"][0]["id"] == "chatterbox-own"
 
     stereo = np.zeros((24000 * 30, 2), dtype=np.float32)
     wav = engines.float_to_wav(stereo.reshape(-1), 48000)  # 2x frames at 48k mono = 30 s
@@ -205,3 +206,18 @@ def test_chatterbox_gets_the_delivery(tmp_path, monkeypatch):
     cb.synthesize(engines.SpeechRequest(text="hi [chuckle]", voice="me", lang="en", delivery="lively"))
     assert sent["delivery"] == "lively"
     assert sent["text"] == "hi [chuckle]"
+
+
+def test_chatterbox_own_voice_needs_no_clip(tmp_path, monkeypatch):
+    import httpx
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    cb = engines.ChatterboxEngine(engines.KokoroEngine())
+    cb.url = "http://chatterbox:8030"
+    monkeypatch.setattr(cb.kokoro, "synthesize", lambda req: (_ for _ in ()).throw(AssertionError("no kokoro clip needed")))
+    sent: dict = {}
+    monkeypatch.setattr(engines.httpx, "post", lambda url, json, timeout: sent.update(json) or httpx.Response(200, content=b"OK"))
+    assert cb.synthesize(engines.SpeechRequest(text="hi", voice="chatterbox-own", lang="en")) == b"OK"
+    assert sent["reference"] is None

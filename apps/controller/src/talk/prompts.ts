@@ -6,6 +6,8 @@ export interface Caller {
   name: string;
   age: number | null;
   situation: string;
+  /** So the caller gets a voice that fits. */
+  gender?: "female" | "male" | null;
 }
 
 /** Ground rules every talk-show prompt carries. */
@@ -41,7 +43,7 @@ export function outlinePrompt(show: ShowTemplate, pack: LanguagePack, avoid: str
     return {
       system: [
         ...rules(show, pack),
-        `Reply as JSON: {"title": "<episode title>", "callers": [{"name": "<first name>", "age": <number>, "situation": "<one or two sentences>"}]}`,
+        `Reply as JSON: {"title": "<episode title>", "callers": [{"name": "<first name>", "gender": "female" | "male", "age": <number>, "situation": "<one or two sentences>"}]}`,
       ].join("\n"),
       user: [
         `Plan tonight's episode. Invent ${show.segments} fictional callers, each with a different, relatable everyday dilemma. ${topics}`,
