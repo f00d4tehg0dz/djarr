@@ -82,6 +82,8 @@ describe("hits lookups", () => {
       const u = new URL(String(url));
       calls.push(u.host + u.pathname);
       if (u.host === "musicbrainz.org" && calls.filter((c) => c.startsWith("musicbrainz")).length === 1) return new Response("slow down", { status: 503 });
+      if (u.host === "musicbrainz.org" && u.pathname === "/ws/2/artist/mbid-1")
+        return Response.json({ genres: [{ name: "Rap Rock", count: 3 }, { name: "Nu Metal", count: 9 }, { name: "alternative metal", count: 5 }] });
       if (u.host === "musicbrainz.org") return Response.json({ artists: [{ id: "mbid-1", name: "Papa Roach", score: 100 }] });
       if (u.pathname.startsWith("/1/popularity/top-recordings-for-artist/mbid-1"))
         return Response.json([
@@ -105,12 +107,50 @@ describe("hits lookups", () => {
     expect(hit("Scars")).toBeGreaterThan(HIT_THRESHOLD);
     expect(hit("Dead Cell")).toBeLessThan(HIT_THRESHOLD);
     // The first MusicBrainz call was rate limited (503) and retried.
-    expect(calls).toEqual(["musicbrainz.org/ws/2/artist/", "musicbrainz.org/ws/2/artist/", "api.listenbrainz.org/1/popularity/top-recordings-for-artist/mbid-1"]);
+    expect(calls).toEqual([
+      "musicbrainz.org/ws/2/artist/",
+      "musicbrainz.org/ws/2/artist/",
+      "musicbrainz.org/ws/2/artist/mbid-1",
+      "api.listenbrainz.org/1/popularity/top-recordings-for-artist/mbid-1",
+    ]);
+    // Genres come along for the station filters, most voted first.
+    expect(app.hits.genresOf()("Papa Roach")).toEqual(["nu metal", "alternative metal", "rap rock"]);
 
     // Cached: a second run makes no lookups.
     await app.hits.refresh();
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     const status = (await server.inject({ url: "/api/admin/hits", headers: { authorization: "Bearer pw" } })).json();
     expect(status).toMatchObject({ artists: 1, checked: 1, found: 1, hits: 2 });
+  });
+
+  it("keeps looking up genres when ListenBrainz asks for a token, and says so", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "djarr-hits-"));
+    const calls: string[] = [];
+    const fetchImpl = (async (url: string) => {
+      const u = new URL(String(url));
+      calls.push(u.host + u.pathname);
+      if (u.host === "musicbrainz.org" && /\/ws\/2\/artist\/mbid-/.test(u.pathname)) return Response.json({ genres: [{ name: "pop", count: 4 }] });
+      if (u.host === "musicbrainz.org") {
+        const name = /artist:"([^"]+)"/.exec(u.searchParams.get("query") ?? "")![1]!;
+        return Response.json({ artists: [{ id: `mbid-${name}`, name, score: 100 }] });
+      }
+      return new Response("unauthorized", { status: 401 });
+    }) as typeof fetch;
+    const config = loadConfig({ ADMIN_PASSWORD: "pw", DATA_DIR: dir, CLIPS_DIR: join(dir, "c"), MUSIC_DIR: join(dir, "m"), LOG_LEVEL: "silent", DJ_ENABLED: "false" });
+    const { app, server } = await buildApp(config, { dbFile: ":memory:", fetchImpl, seed: { brain: { provider: "none" } } });
+    servers.push(server);
+    (app.hits as unknown as { deps: { gapMs: number } }).deps.gapMs = 0;
+    const insert = app.db.prepare("INSERT INTO tracks (path, title, artist, album, mtime) VALUES (?, ?, ?, ?, 0)");
+    for (const a of ["ABBA", "Madonna", "Cher"]) insert.run(`/m/${a}.mp3`, "Song", a, "Album");
+
+    await app.hits.refresh();
+    // One ListenBrainz call, then it stops asking but finishes the genres.
+    expect(calls.filter((c) => c.startsWith("api.listenbrainz")).length).toBe(1);
+    expect(["ABBA", "Madonna", "Cher"].map((a) => app.hits.genresOf()(a))).toEqual([["pop"], ["pop"], ["pop"]]);
+    expect(app.hits.status().lastError).toMatch(/token/);
+    // Still due for the hits once a token is set.
+    calls.length = 0;
+    await app.hits.refresh();
+    expect(calls.some((c) => c.startsWith("api.listenbrainz"))).toBe(true);
   });
 });

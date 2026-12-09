@@ -32,7 +32,7 @@ How often they talk is **DJ → Talk before every Nth song**.
 By default the station plays mostly songs people actually know, not any old album track. Every song gets a hit score:
 
 - **From your library:** a song that's on more than one album (the single, the album, the best-of) or on a greatest-hits record counts as a hit. Remixes, live takes, demos, interludes and skits never do.
-- **From ListenBrainz:** each artist's most-played songs, from ListenBrainz's open listening data. djarr finds the artist on MusicBrainz, then asks ListenBrainz for their top recordings. One artist every couple of seconds in the background, biggest artists first, cached for a month. No account needed.
+- **From ListenBrainz:** each artist's most-played songs, from ListenBrainz's open listening data. djarr finds the artist on MusicBrainz, then asks ListenBrainz for their top recordings. One artist every few seconds in the background, biggest artists first, cached for a month. ListenBrainz has started answering 401 without a token, so grab a free one at listenbrainz.org/settings and paste it under **Music → Hits**. Without it the hits lookups pause (your own files still count), but the genre lookups below keep going.
 
 Under **Music → Hits** you set the mix (75 hits in every 100 songs by default, the rest are deep cuts, never the remixes), see how far the lookups have got, and peek at what counts as a hit. Each extra station can have its own mix, from "hits only" to "whole library". Turn the online lookups off and it goes on the library clues alone.
 
@@ -178,7 +178,8 @@ Extra music-only streams, set up in **Admin → Stations**. Each one picks from 
 
 - Up to six. Each sits on a fixed slot (`/stream/station-1` to `/stream/station-6`), so links keep working if you rename it.
 - The editor tells you how many songs match while you type. Under 20 or so and you'll hear repeats.
-- Genres match loosely: `house` also catches `Deep House`. Empty filters mean anything goes.
+- Genres go by the artist, not just the file tag. Lots of libraries (and Plex) tag rock and pop alike as "Pop/Rock", which would put Guns N' Roses on your pop station. So while it looks up hits, djarr also grabs each artist's genres from MusicBrainz, and a station matches on the artist's top three. A genre counts when it ends with the word you typed: `rock` catches hard rock and punk rock, `pop` catches synth-pop and dance-pop but not pop punk. Artists it hasn't looked up yet still go by the tag, loosely (`house` catches `Deep House`). Empty filters mean anything goes.
+- Each pick chooses an artist first, then one of their songs, so a band with 300 songs in your library doesn't drown out one with 10.
 - A slot only streams while its station is switched on, so unused ones cost nothing.
 - Icecast needs one source per stream. `ICECAST_MAX_SOURCES=10` covers the main station, talk, AI and six stations.
 

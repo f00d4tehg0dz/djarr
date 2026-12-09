@@ -16,6 +16,7 @@ import { chooseVoice } from "../voice.js";
 import { backupTo, stageRestore } from "../backup.js";
 import { SCHEMA_VERSION } from "../db.js";
 import { stationPool } from "../stations/loop.js";
+import { splitTag } from "../library/genres.js";
 
 function authorized(req: FastifyRequest, password: string): boolean {
   const header = req.headers.authorization ?? "";
@@ -45,7 +46,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     /** How many library songs a music station's filters match, with a few examples. */
     admin.post("/api/admin/stations/preview", async (req) => {
       const b = (req.body ?? {}) as { genres?: string[]; artists?: string[]; decades?: number[] };
-      const pool = stationPool(app.tracks.all(), { genres: b.genres ?? [], artists: b.artists ?? [], decades: b.decades ?? [] });
+      const pool = stationPool(app.tracks.all(), { genres: b.genres ?? [], artists: b.artists ?? [], decades: b.decades ?? [] }, app.hits.genresOf());
       const sample = [...pool].sort(() => Math.random() - 0.5).slice(0, 5).map((t) => ({ title: t.title, artist: t.artist }));
       return { count: pool.length, sample };
     });
@@ -53,11 +54,11 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     /** Genres in the library with song counts, for the station editor's suggestions. */
     admin.get("/api/admin/library/genres", async () => {
       const counts = new Map<string, number>();
+      const genresOf = app.hits.genresOf();
       for (const t of app.tracks.all()) {
-        for (const g of t.genre.split(/[;,/]/).map((x) => x.trim()).filter(Boolean)) {
-          const k = g.toLowerCase();
-          counts.set(k, (counts.get(k) ?? 0) + 1);
-        }
+        // The artist's MusicBrainz genres when we have them ("Pop/Rock" tags say little).
+        const known = genresOf(t.artist)?.slice(0, 3);
+        for (const k of known?.length ? known : splitTag(t.genre)) counts.set(k, (counts.get(k) ?? 0) + 1);
       }
       return { items: [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([genre, count]) => ({ genre, count })) };
     });

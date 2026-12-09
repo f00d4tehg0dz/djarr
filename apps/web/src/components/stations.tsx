@@ -33,7 +33,7 @@ export function StationsSection({ s, set, put, admin }: SectionProps) {
         <div className="card" key={st.slot}>
           <div className="grid2">
             <Text label="Name" value={st.name} placeholder="Jazz Lounge" onChange={(name) => update(st.slot, { name })} />
-            <ListField label="Genres" value={st.genres} placeholder="jazz, soul" onChange={(g) => update(st.slot, { genres: g })} hint="Matches when a song's genre contains any of these. Leave empty for any genre." />
+            <ListField label="Genres" value={st.genres} placeholder="jazz, soul" onChange={(g) => update(st.slot, { genres: g })} hint="Goes by each artist's genres on MusicBrainz once they're looked up (so a Pop/Rock tag doesn't put rock on a pop station), otherwise by the song's tag. Leave empty for any genre." />
             <ListField label="Artists" value={st.artists} placeholder="Miles Davis, Nina Simone" onChange={(a) => update(st.slot, { artists: a })} hint="Optional." />
           </div>
           <Area label="Description (shown to listeners)" value={st.description} onChange={(description) => update(st.slot, { description })} />

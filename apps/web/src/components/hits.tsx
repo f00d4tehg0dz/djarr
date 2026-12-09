@@ -28,14 +28,14 @@ export function HitsSection({ s, set, admin }: Pick<SectionProps, "s" | "set" | 
         </span>
         <input type="range" min={0} max={100} step={5} value={h.share} aria-label="Hits per 100 songs" onChange={(e) => set("hits", { share: Number(e.target.value) })} />
       </label>
-      <Check label="Look up each artist's most-played songs online (MusicBrainz + ListenBrainz, one artist every couple of seconds)" value={h.online} onChange={(online) => set("hits", { online })} />
+      <Check label="Look up each artist online: their genres (MusicBrainz) and most-played songs (ListenBrainz), one artist every few seconds" value={h.online} onChange={(online) => set("hits", { online })} />
       {h.online && (
         <Text
           label="ListenBrainz token (optional)"
           type="password"
           value={h.listenbrainzToken}
           onChange={(listenbrainzToken) => set("hits", { listenbrainzToken })}
-          hint="Only needed if lookups start failing with 401. Free from listenbrainz.org/settings."
+          hint="ListenBrainz usually wants one now (it answers 401 without). Free from listenbrainz.org/settings. Genres are looked up either way."
         />
       )}
       {status && (
