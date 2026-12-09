@@ -3,17 +3,25 @@ import type { Library } from "../library/index.js";
 import type { Track, TrackRepo } from "../library/tracks.js";
 import { annotate } from "../playout.js";
 import { hitsFirst } from "../library/hits.js";
+import { genreMatcher } from "../library/genres.js";
 import type { MusicStation, SettingsStore } from "../settings.js";
 import type { Logger } from "../dj/loop.js";
 
 export const MAX_STATIONS = 6;
 
-/** Library tracks that fit a station's filters. Empty filters match everything. */
-export function stationPool(tracks: Track[], st: Pick<MusicStation, "genres" | "artists" | "decades">): Track[] {
-  const genres = st.genres.map((g) => g.toLowerCase().trim()).filter(Boolean);
+/**
+ * Library tracks that fit a station's filters. Empty filters match everything.
+ * `artistGenres` (from MusicBrainz) makes genre matching much more accurate; see library/genres.ts.
+ */
+export function stationPool(
+  tracks: Track[],
+  st: Pick<MusicStation, "genres" | "artists" | "decades">,
+  artistGenres?: (artist: string) => string[] | undefined,
+): Track[] {
+  const genreOk = genreMatcher(st.genres, artistGenres);
   const artists = st.artists.map((a) => a.toLowerCase().trim()).filter(Boolean);
   return tracks.filter((t) => {
-    if (genres.length && !genres.some((g) => t.genre.toLowerCase().includes(g))) return false;
+    if (!genreOk(t)) return false;
     if (artists.length && !artists.some((a) => t.artist.toLowerCase().includes(a))) return false;
     if (st.decades.length && !(t.year && st.decades.some((d) => t.year! >= d && t.year! < d + 10))) return false;
     return true;
@@ -21,17 +29,28 @@ export function stationPool(tracks: Track[], st: Pick<MusicStation, "genres" | "
 }
 
 /**
- * Pick a random song, skipping what this station played recently (up to
- * half the pool, so small stations still rotate) and the last few artists.
+ * Pick a song, skipping what this station played recently (up to half the
+ * pool, so small stations still rotate) and the last several artists.
+ * It picks an artist first, then one of their songs, so a band with
+ * 300 songs in the library doesn't get played 30 times as often as one with 10.
  */
 export function pickForStation(pool: Track[], recentIds: number[], recentArtists: string[], random = Math.random): Track | null {
   if (!pool.length) return null;
+  const artistCount = new Set(pool.map((t) => t.artist.toLowerCase())).size;
   const avoid = new Set(recentIds.slice(0, Math.floor(pool.length / 2)));
-  const artistGap = new Set(recentArtists.slice(0, Math.min(3, Math.floor(pool.length / 6))).map((a) => a.toLowerCase()));
+  const artistGap = new Set(recentArtists.slice(0, Math.min(8, Math.floor(artistCount / 3))).map((a) => a.toLowerCase()));
   let options = pool.filter((t) => !avoid.has(t.id) && !artistGap.has(t.artist.toLowerCase()));
   if (!options.length) options = pool.filter((t) => !avoid.has(t.id));
   if (!options.length) options = pool;
-  return options[Math.floor(random() * options.length)] ?? null;
+  const byArtist = new Map<string, Track[]>();
+  for (const t of options) {
+    const k = t.artist.toLowerCase();
+    if (!byArtist.has(k)) byArtist.set(k, []);
+    byArtist.get(k)!.push(t);
+  }
+  const groups = [...byArtist.values()];
+  const songs = groups[Math.floor(random() * groups.length)]!;
+  return songs[Math.floor(random() * songs.length)] ?? null;
 }
 
 /** Talks to one station slot on playout (harbor /station/N/...). */
@@ -79,6 +98,8 @@ export class StationsLoop {
       library: Library;
       playoutUrl: string;
       log: Logger;
+      /** MusicBrainz genres per artist, for accurate genre filters. */
+      artistGenres?: () => (artist: string) => string[] | undefined;
       fetchImpl?: typeof fetch;
     },
   ) {
@@ -119,7 +140,7 @@ export class StationsLoop {
         }
         if (state.length < 2) {
           all ??= this.deps.tracks.all();
-          const pool = stationPool(all, station);
+          const pool = stationPool(all, station, this.deps.artistGenres?.());
           if (!pool.length) {
             if (!this.warned.has(slot)) this.deps.log.warn(`Station "${station.name}" has no songs that match its filters.`);
             this.warned.add(slot);

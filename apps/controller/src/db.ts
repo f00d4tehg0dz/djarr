@@ -111,6 +111,8 @@ const MIGRATIONS: string[] = [
      top TEXT,
      checked_at TEXT NOT NULL
    );`,
+  // Each artist's genres from MusicBrainz, most voted first (JSON array), for station filters.
+  `ALTER TABLE artist_hits ADD COLUMN genres TEXT;`,
 ];
 
 /** The schema version this build writes. */

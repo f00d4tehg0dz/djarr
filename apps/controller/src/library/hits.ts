@@ -190,6 +190,21 @@ export class HitsService {
     }
   }
 
+  /** Each looked-up artist's MusicBrainz genres, most voted first, keyed like normArtist. */
+  artistGenres(): Map<string, string[]> {
+    const rows = this.deps.db.prepare("SELECT artist_key, genres FROM artist_hits WHERE genres IS NOT NULL").all() as { artist_key: string; genres: string }[];
+    return new Map(rows.map((r) => [r.artist_key, JSON.parse(r.genres) as string[]]));
+  }
+
+  /** Genres for an artist name, for station filters. Cached briefly so a station tick reads the table once. */
+  genresOf(): (artist: string) => string[] | undefined {
+    const now = Date.now();
+    if (!this.genreCache || now - this.genreCache.at > 60_000) this.genreCache = { at: now, map: this.artistGenres() };
+    const map = this.genreCache.map;
+    return (artist) => map.get(normArtist(artist));
+  }
+  private genreCache: { at: number; map: Map<string, string[]> } | null = null;
+
   status(): HitsStatus {
     const { db } = this.deps;
     const artists = this.artists().size;
@@ -216,26 +231,49 @@ export class HitsService {
       if (!s.online) return;
       const { db } = this.deps;
       const checked = new Map(
-        (db.prepare("SELECT artist_key, checked_at FROM artist_hits").all() as { artist_key: string; checked_at: string }[]).map((r) => [
+        (db.prepare("SELECT artist_key, checked_at, genres FROM artist_hits").all() as { artist_key: string; checked_at: string; genres: string | null }[]).map((r) => [
           r.artist_key,
-          Date.parse(`${r.checked_at.replace(" ", "T")}Z`),
+          // Rows from before genres were looked up count as due.
+          r.genres === null ? 0 : Date.parse(`${r.checked_at.replace(" ", "T")}Z`),
         ]),
       );
       const due = [...this.artists()]
         .filter(([k]) => opts.force || !checked.has(k) || Date.now() - checked.get(k)! > RECHECK_DAYS * 86_400_000)
         .sort((a, b) => b[1].rows.length - a[1].rows.length);
       if (!due.length) return;
-      this.deps.log?.(`Hits: looking up ${due.length} artist${due.length === 1 ? "" : "s"} on ListenBrainz`);
+      this.deps.log?.(`Hits: looking up ${due.length} artist${due.length === 1 ? "" : "s"} on MusicBrainz and ListenBrainz`);
       const save = db.prepare(
-        "INSERT INTO artist_hits (artist_key, mbid, top, checked_at) VALUES (?, ?, ?, datetime('now')) ON CONFLICT(artist_key) DO UPDATE SET mbid = excluded.mbid, top = excluded.top, checked_at = excluded.checked_at",
+        "INSERT INTO artist_hits (artist_key, mbid, top, genres, checked_at) VALUES (?, ?, ?, ?, datetime('now')) ON CONFLICT(artist_key) DO UPDATE SET mbid = excluded.mbid, top = excluded.top, genres = excluded.genres, checked_at = excluded.checked_at",
+      );
+      // Genres only, with an old date so the hits get looked up again once ListenBrainz lets us in.
+      const saveGenres = db.prepare(
+        "INSERT INTO artist_hits (artist_key, mbid, top, genres, checked_at) VALUES (?, ?, NULL, ?, '1970-01-01 00:00:00') ON CONFLICT(artist_key) DO UPDATE SET mbid = excluded.mbid, genres = excluded.genres, checked_at = '1970-01-01 00:00:00'",
       );
       let failures = 0;
+      let listenbrainzLocked = false;
       for (const [key, a] of due) {
         if (this.stopFlag || !this.deps.settings.get().hits.online) break;
         try {
           const mbid = await this.artistMbid(a.name);
-          const top = mbid ? await this.topRecordings(mbid) : null;
-          save.run(key, mbid, top && top.length ? JSON.stringify(top) : null);
+          const genres = mbid ? await this.genres(mbid) : [];
+          if (listenbrainzLocked) {
+            saveGenres.run(key, mbid, JSON.stringify(genres));
+            continue;
+          }
+          let top: string[] | null = null;
+          try {
+            top = mbid ? await this.topRecordings(mbid) : null;
+          } catch (err) {
+            if (!/ answered 401/.test((err as Error).message)) throw err;
+            // ListenBrainz wants a token: keep collecting genres, skip the hits until one is set.
+            listenbrainzLocked = true;
+            this.lastError =
+              "ListenBrainz asked for a token (401). Paste yours under Music → Hits (free at listenbrainz.org/settings); genres are still being looked up.";
+            this.deps.log?.(`Hits: ${this.lastError}`);
+            saveGenres.run(key, mbid, JSON.stringify(genres));
+            continue;
+          }
+          save.run(key, mbid, top && top.length ? JSON.stringify(top) : null, JSON.stringify(genres));
           failures = 0;
           this.lastError = null;
         } catch (err) {
@@ -279,6 +317,21 @@ export class HitsService {
       (x) => (x.score ?? 0) >= 90 && (normArtist(x.name) === want || (x.aliases ?? []).some((al) => normArtist(al.name) === want)),
     );
     return match?.id ?? null;
+  }
+
+  /** An artist's genres on MusicBrainz, most voted first. */
+  async genres(mbid: string): Promise<string[]> {
+    const res = await mbFetch(`https://musicbrainz.org/ws/2/artist/${mbid}?inc=genres&fmt=json`, {
+      fetchImpl: this.deps.fetchImpl,
+      gapMs: this.deps.gapMs ?? 1100,
+    });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`musicbrainz.org answered ${res.status}`);
+    const body = (await res.json()) as { genres?: { name: string; count?: number }[] } | null;
+    return (body?.genres ?? [])
+      .filter((g) => g.name)
+      .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+      .map((g) => g.name.toLowerCase());
   }
 
   /** An artist's most-listened recordings on ListenBrainz, most played first. */

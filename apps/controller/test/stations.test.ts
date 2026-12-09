@@ -45,6 +45,37 @@ describe("music station filters", () => {
     expect(stationPool(lib, { genres: [], artists: [], decades: [] })).toHaveLength(5);
   });
 
+  it("goes by the artist's real genres when a tag lumps pop and rock together", () => {
+    const tagged = [
+      track(1, { genre: "Pop/Rock", artist: "Guns N' Roses" }),
+      track(2, { genre: "Pop/Rock", artist: "Madonna" }),
+      track(3, { genre: "Rock; Pop", artist: "Green Day" }),
+      track(4, { genre: "Pop/Rock", artist: "Nobody Knows" }),
+      track(5, { genre: "Synthpop", artist: "New Order" }),
+    ];
+    const mb: Record<string, string[]> = {
+      "Guns N' Roses": ["hard rock", "heavy metal", "rock"],
+      Madonna: ["pop", "dance-pop", "synth-pop"],
+      "Green Day": ["punk rock", "pop punk", "alternative rock"],
+      "New Order": ["synth-pop", "new wave", "alternative dance"],
+    };
+    const genresOf = (a: string) => mb[a];
+    const ids = (g: string) => stationPool(tagged, { genres: [g], artists: [], decades: [] }, genresOf).map((t) => t.id);
+    // Unknown artists fall back to the tag, loosely.
+    expect(ids("pop")).toEqual([2, 4, 5]);
+    expect(ids("rock")).toEqual([1, 3, 4]);
+    // Without any MusicBrainz data it behaves like before.
+    expect(stationPool(tagged, { genres: ["pop"], artists: [], decades: [] }).map((t) => t.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("gives every artist a fair turn, however many songs they have", () => {
+    const pool = [...Array.from({ length: 90 }, (_, i) => track(i + 1, { artist: "Big Catalogue" })), ...Array.from({ length: 10 }, (_, i) => track(100 + i, { artist: `Band ${i}` }))];
+    let big = 0;
+    for (let n = 0; n < 1100; n++) if (pickForStation(pool, [], [])!.artist === "Big Catalogue") big++;
+    // 11 artists: about 1 in 11, not 90 in 100.
+    expect(big).toBeLessThan(200);
+  });
+
   it("doesn't repeat recent songs or the last artist when it has a choice", () => {
     const pool = Array.from({ length: 12 }, (_, i) => track(i + 1, { artist: i < 6 ? "Same" : `A${i}` }));
     for (let n = 0; n < 50; n++) {

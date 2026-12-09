@@ -142,8 +142,8 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   const engineTrial = new EngineTrial(() => aiMusic.engine());
 
   // Extra music stations: library songs by genre, artist or decade, one mount each.
-  const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl });
   const hits = new HitsService({ db, settings, fetchImpl, log: (m) => server.log.info(m) });
+  const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl, artistGenres: () => hits.genresOf() });
   const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
 
   const app: App = {
