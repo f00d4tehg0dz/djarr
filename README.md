@@ -13,7 +13,7 @@ djarr plays your music library as a real radio station. One stream, everyone hea
 
 It can also run a few extra channels if you want them:
 
-- **Talk**: AI-written and voiced shows on a weekly schedule. Pick from ten show templates (call-in advice, science chat, spooky stories, DIY help and more) or write your own.
+- **Talk**: AI-written and voiced shows on a weekly schedule. Pick from twelve show templates (call-in advice, a car-repair call-in, late-night dating advice, science chat, spooky stories and more) or write your own. Every character gets their own voice and episodes fill the whole slot you schedule.
 - **AI music**: songs written by the LLM and rendered on your GPU with ACE-Step, in genre blocks, with a fresh playlist every 30 days.
 - **Stations**: up to six extra music-only streams cut from your library by genre, artist or decade. A jazz station, an 80s station, whatever.
 
@@ -21,8 +21,13 @@ Everything runs locally. Small LLM (qwen3:4b by default), local voices (Chatterb
 
 <p align="center">
   <img src="docs/assets/screenshots/player.png" width="32%" alt="Music channel">
-  <img src="docs/assets/screenshots/player-stations.png" width="32%" alt="Extra stations">
+  <img src="docs/assets/screenshots/player-talk.png" width="32%" alt="Talk channel">
   <img src="docs/assets/screenshots/player-ai.png" width="32%" alt="AI music channel">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/admin-talk.png" width="49%" alt="Talk shows in the console">
+  <img src="docs/assets/screenshots/voice-library.png" width="49%" alt="Voice library">
 </p>
 
 ## Quick start
@@ -41,6 +46,8 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 ## What's in the box
 
 - AI DJ that talks between songs in 12 languages
+- Realistic voices with Chatterbox (or lighter Kokoro and Piper), a voice library you can audition, and your own voice from a 10 second clip
+- An old school tuning dial to flip between stations, and a share link for each one
 - Plays mostly the hits: each artist's best-known songs, not random album tracks
 - Requests in plain language, with a per-listener limit
 - Multiple DJs on a weekly show schedule
@@ -52,7 +59,7 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 - Public, unlisted or password protected stations, with a QR code to share
 - HTTPS via Let's Encrypt or Cloudflare Tunnel
 - TrueNAS SCALE app
-- Admin console with a system check that tells you what's broken and how to fix it
+- Simple admin console: a short menu, a save bar, and a system check that tells you what's broken and takes you to the fix
 - Backups and a full REST API
 
 ## Docs

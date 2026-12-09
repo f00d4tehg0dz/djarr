@@ -36,8 +36,12 @@ Already running Ollama or LM Studio somewhere? Skip `--profile ollama` and point
 ## First run
 
 1. Go to http://localhost/admin and sign in with your `ADMIN_PASSWORD`.
-2. The setup wizard asks for five things: station name, brain, voice, music and sharing.
+2. The setup wizard asks for five things: station name, brain, voice, music and sharing. It guesses your time zone from your browser, and every step can be changed later.
 3. Open http://localhost and press **Tune in**.
+
+After the wizard you land in the console. The menu on the left has everything, grouped into what's on air (station, DJs, voice, news, jingles, requests), the extra channels (stations, talk shows, AI music) and setup (brain, music, sharing, backup). The bar across the top is the system check: if something's broken it says what, and **Details** tells you how to fix it.
+
+![The console](assets/screenshots/admin-dj.png)
 
 The first DJ break takes a bit longer because the voice model downloads on first use (about 350 MB for Kokoro). After that it's quick.
 

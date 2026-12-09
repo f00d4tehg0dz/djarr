@@ -10,7 +10,7 @@ docker compose logs -f controller playout
 
 ![System check](assets/screenshots/system-check.png)
 
-The top of the console runs a quick check on every part of the station (brain and its model, voice, playout, whether playout is reporting songs, library, talk, music engine) and says what to fix. Hit **Details** to see everything, **Check again** after a change.
+The top of the console runs a quick check on every part of the station (brain and its model, voice, Chatterbox, playout, whether playout is reporting songs, library, talk, music engine, streams). Normally it's one line: "Everything's working", or how many things need a look and which ones. Hit **Details** to see every check with a hint on how to fix it, and a button that jumps to the right page. **Check again** after a change.
 
 ## The player shows nothing playing and no album art
 
@@ -21,7 +21,7 @@ Playout tells the controller about every song. If the player is blank, that repo
 
 ## Talk channel only plays music
 
-- Check the episode list under **Talk channel**. If the latest says failed, the reason is right there (usually the brain: wrong URL or the model isn't pulled).
+- Check the episode list under **Talk shows**. If the latest says failed, the reason is right there (usually the brain: wrong URL or the model isn't pulled).
 - If an episode is ready, **Air now** cuts in within a few seconds. Older versions waited for the queued songs to finish first, so update if it seems to take forever.
 - With "Enough to fill" a 90 minute show is mostly music. Pick "1 song per break" under the show for more talk.
 
@@ -51,7 +51,7 @@ That's the template fallback, meaning the brain didn't answer in time. Common ca
 
 ## Talk episode fails with "Couldn't reach the brain"
 
-The controller can't talk to your LLM. Check the URL under **Admin → Brain** and hit **Test**. `BRAIN_BASE_URL` in the compose file only seeds the very first start, so if you changed it later, change it in the console too. From the NAS you can check it the same way the controller does:
+The controller can't talk to your LLM. Check the URL under **Admin → Brain** and hit **Test the brain**. `BRAIN_BASE_URL` in the compose file only seeds the very first start, so if you changed it later, change it in the console too. From the NAS you can check it the same way the controller does:
 
 ```
 docker exec <controller-container> node -e "fetch('http://<ollama-host>:<port>/api/tags').then(r=>r.text()).then(console.log).catch(e=>console.log(e.cause))"
@@ -63,7 +63,7 @@ Usually Icecast refusing the request. If you're on an old build, it's big cookie
 
 ## Talk episodes stay at "writing" for ages
 
-Normal on CPU. A full episode can take 15 to 40 minutes. If it fails, the error is shown on the episode in **Admin → Talk channel**. Make sure the brain test passes first.
+Normal on CPU. A full episode can take 15 to 40 minutes. If it fails, the error is shown on the episode in **Admin → Talk shows**. Make sure the brain test passes first.
 
 ## "nvidia-container-cli: initialization error" on start
 

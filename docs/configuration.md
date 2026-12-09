@@ -83,20 +83,27 @@ These only matter the first time. After that change them in the console.
 
 Everything below can be changed live in `/admin` or with `PUT /api/admin/settings` (see the [API reference](api.md)).
 
-| Tab | What's in it |
-| --- | --- |
-| Station | Name, tagline, language, timezone, location for weather |
-| DJ | Name, style, how often they talk, max words per link, AI song picks on or off |
-| Brain | Provider, model, URL, API key, temperature, daily token budget, a test button |
-| Voice | Engine, voice, speed |
-| Shows | Extra DJs and a weekly schedule |
-| News | Headlines on or off, how often, how many, which feeds |
-| Jingles | Jingles between songs, music beds under the DJ and their level |
-| Talk channel | Shows, schedule, episodes |
-| AI music | Genres, songs per month, rotation, render window, engine |
-| Music | Folder, Navidrome, Jellyfin, Plex |
-| Sharing | Who can listen, requests, share links and QR code |
-| Backup | Download, daily backups, restore |
+The menu down the side is split into three groups. On a phone it turns into a row you swipe sideways. Each page has its own link (`/admin?tab=talk` and so on), so you can bookmark the one you use most.
+
+| Group | Page | What's in it |
+| --- | --- | --- |
+| On air | Station | Name, tagline, language, time zone, location for weather |
+| | DJs | The main DJ (name, style, how often they talk, AI song picks), extra DJs, and the DJ schedule |
+| | Voice | Engine, delivery, speed, and the voice library with a Play button on every voice |
+| | News | Headlines on or off, how often, how many, which feeds |
+| | Jingles | Jingles between songs, music beds under the DJ and their level |
+| | Requests | What listeners asked for and what the DJ did with it |
+| Channels | Stations | Up to six extra music stations, album art lookups |
+| | Talk shows | Episodes, your shows, the weekly schedule |
+| | AI music | Genres, the music engine, playlists |
+| Setup | Brain | Provider, model, URL, API key, a test button |
+| | Music | Folder, Navidrome, Jellyfin, Plex, hits |
+| | Sharing | Who can listen, requests, share links and QR code |
+| | Backup | Download, daily backups, restore |
+
+Stuff you rarely touch (brain temperature and token budget, how far ahead talk episodes get made, the AI rotation and engine tuning) sits under **More settings** on its page, so the defaults stay out of your way.
+
+When you change something a save bar pops up at the bottom with **Save changes** and **Discard**. You can hop between pages before saving, nothing gets lost, and the browser warns you if you try to close the tab with unsaved changes. Buttons that need the saved version (Test the brain, Make an episode, Rescan, Make a test song) save for you first.
 
 ![DJ settings](assets/screenshots/admin-dj.png)
 
@@ -129,7 +136,7 @@ With `kokoro`, languages Kokoro doesn't have fall back to Piper. With `chatterbo
 
 ## Daily token budget
 
-Using a paid API? Set **Brain → Daily token budget**. When it runs out the DJ switches to templated links until midnight UTC. `0` means no limit.
+Using a paid API? Set **Brain → More settings → Daily token budget**. When it runs out the DJ switches to templated links until midnight UTC. `0` means no limit.
 
 ## Backups
 

@@ -33,3 +33,5 @@ Change `ios.bundleIdentifier` and `android.package` in `app.json` to your own be
 ## Don't want an app?
 
 The web player is a PWA. On a phone hit "Add to Home Screen" and you get the same lock screen controls.
+
+<p align="center"><img src="assets/screenshots/player-phone.png" width="300" alt="The web player on a phone"></p>

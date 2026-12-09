@@ -1,7 +1,7 @@
 # djarr docs
 
 - [Getting started](getting-started.md): install, first run, picking a brain and a voice
-- [Configuration](configuration.md): every `.env` variable and console tab, languages, backups
+- [Configuration](configuration.md): every `.env` variable, the console pages, languages, backups
 - [Channels](channels.md): music, talk and AI music
 - [Music sources](music-sources.md): folders, Navidrome, Jellyfin, Plex
 - [Sharing and HTTPS](sharing.md): private stations, Let's Encrypt, Cloudflare Tunnel, reverse proxies

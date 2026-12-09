@@ -38,7 +38,7 @@ Under **Music → Hits** you set the mix (75 hits in every 100 songs by default,
 
 ### Requests
 
-Listeners type what they want in plain words. The brain turns it into a search, the best match goes into the next slot, and the DJ gives them a shout-out. Default limit is 3 requests per listener per hour.
+Listeners type what they want in plain words. The brain turns it into a search, the best match goes into the next slot, and the DJ gives them a shout-out. Default limit is 3 requests per listener per hour (change it under **Sharing**). **Admin → Requests** lists what people asked for and which song they got.
 
 ```sh
 curl -X POST http://localhost/api/requests \
@@ -48,7 +48,7 @@ curl -X POST http://localhost/api/requests \
 
 ### Shows and DJs
 
-Under **Shows** you can add more DJs, each with their own name, style, voice and favourite genres, and give them slots on a weekly schedule. Say "The Late Lounge, Fri 22:00 to 02:00, hosted by Max". When the show starts a jingle plays, Max opens the show by name, and the music leans towards Max's genres. Outside of shows, the default DJ is on.
+Under **DJs** you can add more DJs, each with their own name, style, voice and favourite genres, and give them slots on a weekly schedule. Say "The Late Lounge, Fri 22:00 to 02:00, hosted by Max". When the show starts a jingle plays, Max opens the show by name, and the music leans towards Max's genres. Outside of shows, the default DJ is on.
 
 ### News
 
@@ -69,7 +69,11 @@ Playout analyses every song as it's queued, finds where the music actually start
 
 ![Talk channel settings](assets/screenshots/admin-talk.png)
 
-Turn it on under **Talk channel**. Each show is a template: title, premise, length, format (call-in or conversation), a host, an optional second voice, and topics.
+Turn it on under **Talk shows**. The page goes episodes first (what's recorded, what's being made, what's on air), then your shows, then the schedule.
+
+Each show sits there as a one-line card: format, length, who's in it and which voices they use, and when it airs. **Make one and air it** right on the card records an episode and puts it on as soon as it's done. **Edit** opens the whole thing: title, premise, length, format (call-in or conversation), a host, an optional second voice, topics, and how much music goes between segments. If you changed something and hit Make, it saves first, so the episode is made from what you see.
+
+![Editing a show](assets/screenshots/talk-show-editor.png)
 
 The default show is **Talk It Out**, a 90 minute late-night call-in show. A host and a resident counsellor take calls about everyday stuff: dating, friends, family, flatmates, work.
 
@@ -82,7 +86,11 @@ How an episode gets made (12 hours ahead of its slot by default):
 3. The voice sidecar records every line, with different voices per character where the language has them.
 4. Lines are stitched into one file per segment, and songs from your library fill the gaps.
 
-At airtime it cuts straight in on the talk stream (it doesn't wait for the song that's playing to end). Between shows the channel replays recent episodes, or plays music if you turn reruns off. In the console you can read any script, put an episode on air right now, or hit **Make one and air it** and it goes on by itself the moment it's recorded.
+On the player, the talk channel shows the show and who's on it up top, what's being said right now, and what's coming up next.
+
+![Talk channel in the player](assets/screenshots/player-talk.png)
+
+At airtime it cuts straight in on the talk stream (it doesn't wait for the song that's playing to end). Between shows the channel replays recent episodes, or plays music if you turn reruns off. Under **Episodes** you can read any script, put one on air right now, or delete it. An episode that's still being made shows how far along it is ("Writing call 3 of 5…"), and a failed one shows why.
 
 ### Show templates
 
@@ -107,7 +115,7 @@ Don't want to write a show from scratch? **Add a show from a template** opens a 
 
 Every template comes with voices picked for its cast. With Chatterbox on (or Kokoro on an English station) they're already set when you add the show. Each character has a voice dropdown with a ▶ Play button, so you can audition and swap them before you save. DJ personas get the same picker.
 
-Add one, tweak the names and premise if you like, save, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
+Add one and it opens ready to edit. Tweak the names and premise if you like, give it a time slot, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
 
 **Episode length** is how long the show runs on the schedule (15 minutes to 3 hours), and every episode fills all of it.
 
@@ -173,6 +181,10 @@ Extra music-only streams, set up in **Admin → Stations**. Each one picks from 
 - Genres match loosely: `house` also catches `Deep House`. Empty filters mean anything goes.
 - A slot only streams while its station is switched on, so unused ones cost nothing.
 - Icecast needs one source per stream. `ICECAST_MAX_SOURCES=10` covers the main station, talk, AI and six stations.
+
+Listeners find them on the dial next to everything else, with their description and what's been playing.
+
+![An extra station in the player](assets/screenshots/player-stations.png)
 
 ## Album art
 
