@@ -14,7 +14,7 @@ function totals(p: AiPlaylist) {
 }
 
 /** The AI music channel: genres, the engine, the nightly render window, and monthly playlists. */
-export function AiMusicSection({ s, set, admin }: SectionProps) {
+export function AiMusicSection({ s, set, admin, saveFirst }: SectionProps) {
   const ai = s.aiMusic;
   const [status, setStatus] = useState<Status | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -78,6 +78,8 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
         onChange={(genres) => set("aiMusic", { genres })}
         hint="The default is the five most popular genres worldwide: pop, hip-hop, rock, electronic and R&B."
       />
+      <details className="more">
+        <summary>Songs and the monthly rotation</summary>
       <div className="grid2">
         <Num label="Songs per genre each month" min={1} max={60} value={ai.songsPerGenre} onChange={(songsPerGenre) => set("aiMusic", { songsPerGenre })} />
         <Num label="Song length (seconds)" min={30} max={360} value={ai.songSeconds} onChange={(songSeconds) => set("aiMusic", { songSeconds })} />
@@ -93,7 +95,6 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
 
       <Check label="Announce each genre block in the station voice" value={ai.announceBlocks} onChange={(announceBlocks) => set("aiMusic", { announceBlocks })} />
 
-      <h2>Monthly rotation</h2>
       <div className="grid2">
         <Num label="Replace the playlist every (days)" min={1} max={365} value={ai.rotationDays} onChange={(rotationDays) => set("aiMusic", { rotationDays })} />
         <Num label="Start the next one this many days early" min={0} max={60} value={ai.leadDays} onChange={(leadDays) => set("aiMusic", { leadDays })} />
@@ -102,6 +103,7 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
       </div>
       <Check label="Keep replaced playlists as an archive (otherwise delete them)" value={ai.keepArchive} onChange={(keepArchive) => set("aiMusic", { keepArchive })} />
       {ai.keepArchive && <Num label="Archived playlists to keep" min={1} max={24} value={ai.archiveLimit} onChange={(archiveLimit) => set("aiMusic", { archiveLimit })} />}
+      </details>
 
       <h2>Music engine</h2>
       <p className="muted" style={{ marginTop: 0 }}>
@@ -110,6 +112,10 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
       </p>
       <div className="grid2">
         <Text label="Engine URL" value={ai.engine.url} onChange={(url) => engine({ url })} />
+      </div>
+      <details className="more">
+        <summary>Engine settings</summary>
+      <div className="grid2">
         <Text label="API key (optional)" type="password" value={ai.engine.apiKey} onChange={(apiKey) => engine({ apiKey })} />
         <Text label="Model (empty = engine default)" value={ai.engine.model} placeholder="acestep-v15-turbo" onChange={(model) => engine({ model })} />
         <Num label="Diffusion steps" min={1} max={200} value={ai.engine.steps} onChange={(steps) => engine({ steps })} hint="8 for turbo models; 32 to 64 for base models." />
@@ -125,11 +131,12 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
         />
       </div>
       <Check label="Let the engine plan each song (better music; needs its planner model and a GPU with 8 GB or more)" value={ai.engine.thinking} onChange={(thinking) => engine({ thinking })} />
+      </details>
       <div className="row" style={{ marginBottom: "1rem" }}>
-        <button style={{ flex: "0 0 auto" }} onClick={() => void run(async () => { if (!(await admin.aiTestEngine()).ok) throw new Error("The engine didn't answer. Save first if you changed the URL."); }, "The engine is online.")}>
+        <button style={{ flex: "0 0 auto" }} onClick={() => void run(async () => { await saveFirst?.(); if (!(await admin.aiTestEngine()).ok) throw new Error("The engine didn't answer. Is it running, and is the URL right?"); }, "The engine is online.")}>
           Test the engine
         </button>
-        <button style={{ flex: "0 0 auto" }} disabled={trial?.state === "running"} onClick={() => void startTrial()}>
+        <button style={{ flex: "0 0 auto" }} disabled={trial?.state === "running"} onClick={() => void saveFirst?.().then(startTrial)}>
           Make a test song
         </button>
         <span className={status?.engine.online ? "ok" : "muted"}>{status ? (status.engine.online ? "Online" : "Offline") : ""}</span>
@@ -148,7 +155,11 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
       {status && (
         <p className="muted" style={{ marginTop: 0 }}>
           {status.activity ??
-            (status.playlists.every((p) => p.complete || p.status === "archived")
+            (!status.playlists.length
+              ? status.enabled
+                ? "The first playlist gets planned within a few minutes of switching the channel on. Or press Start the next playlist now."
+                : "Switch the channel on and save to plan the first playlist."
+              : status.playlists.every((p) => p.complete || p.status === "archived")
               ? "Every song is ready."
               : status.rendering
                 ? "Starting the next song…"
@@ -164,7 +175,6 @@ export function AiMusicSection({ s, set, admin }: SectionProps) {
           {status?.renderNow ? "Wait for the night" : "Render now"}
         </button>
       </div>
-      {!status?.playlists.length && <p className="muted">No playlists yet. Turn the channel on and save.</p>}
       {status?.playlists.map((p) => {
         const t = totals(p);
         const total = t.brief + t.rendering + t.ready + t.failed;

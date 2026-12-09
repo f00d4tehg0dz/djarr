@@ -313,3 +313,59 @@ code { font-size: .85em; word-break: break-all; }
 .voice-pick-row { display: flex; gap: .5rem; align-items: flex-end; }
 .voice-pick-row .field { flex: 1 1 auto; }
 .voice-play { flex: 0 0 auto; margin-bottom: .8rem; padding: .55rem .8rem; }
+
+/* Admin console: grouped side navigation, one page at a time, a save bar that shows up when there's something to save. */
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
+button.small { padding: .35rem .7rem; font-size: .85rem; flex: 0 0 auto; }
+.button-link { display: inline-block; padding: .5rem .9rem; border-radius: .6rem; background: var(--line); color: var(--text); text-decoration: none; font-size: .9rem; }
+.button-link:hover { background: color-mix(in srgb, var(--accent) 18%, var(--line)); }
+main.console { width: min(62rem, 94vw); padding-bottom: 6rem; }
+.console-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.console-body { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1.2rem; align-items: start; margin-top: 1rem; }
+.console-body > .card { margin-top: 0; }
+.side-nav { position: sticky; top: 1rem; display: grid; gap: 1rem; }
+.side-group { display: grid; gap: .15rem; }
+.side-group .label { padding: 0 .7rem .3rem; }
+.side-nav button { background: transparent; text-align: left; padding: .45rem .7rem; color: var(--muted); }
+.side-nav button:hover { color: var(--text); background: color-mix(in srgb, var(--line) 60%, transparent); }
+.side-nav button.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--accent); }
+.page-title { font-size: 1.3rem; margin-bottom: 1rem; }
+.console-page h2:not(.page-title) { margin-top: 1.4rem; }
+.save-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: .6rem; justify-content: flex-end; margin-top: 1rem; padding: .7rem 0; }
+.save-bar > span { flex: 1 1 auto; color: var(--muted); }
+.save-bar.show { margin: 1rem -1rem 0; padding: .7rem 1rem; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 1rem; box-shadow: 0 -6px 24px rgba(0, 0, 0, .25); }
+.save-bar.show > span { color: var(--text); }
+.checks { padding: .75rem 1rem; }
+.checks-head { display: flex; align-items: center; gap: .6rem; }
+.checks-summary { flex: 1 1 auto; min-width: 0; }
+.checks.all-ok { border-color: var(--line); }
+.check-list li .small { align-self: center; }
+@media (max-width: 52rem) {
+  .console-body { grid-template-columns: 1fr; }
+  .side-nav { position: static; display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .3rem; scrollbar-width: none; }
+  .side-group { display: flex; gap: .3rem; flex: 0 0 auto; align-items: center; }
+  .side-group .label { display: none; }
+  .side-group + .side-group { border-left: 1px solid var(--line); padding-left: .4rem; }
+  .side-nav button { white-space: nowrap; background: var(--line); color: var(--text); }
+  .side-nav button.active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+  .checks-summary .muted { display: none; }
+}
+
+/* Collapsed cards (shows, DJs): a summary line, the full form on Edit. */
+.summary-card { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.summary-card .summary-text { flex: 1 1 14rem; min-width: 0; }
+.summary-card .summary-text strong { display: block; }
+.summary-card .summary-text .muted { font-size: .88rem; }
+details.more { margin: .4rem 0 .8rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+details.more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-bottom: .8rem; }
+details.more[open] > summary { color: var(--text); }
+.check-mark.check-ok { background: #30a46c; } .check-mark.check-warn { background: #f5a524; } .check-mark.check-bad { background: #e5484d; }
+.range-field input[type="range"] { padding: 0; }
+.range-field output { float: right; color: var(--text); font-variant-numeric: tabular-nums; }
+.slot-foot { display: flex; align-items: flex-end; gap: .6rem; flex-wrap: wrap; }
+.slot-foot .field { flex: 1 1 auto; margin-bottom: 0; }
+.slot-foot .chip { padding: .3rem .65rem; }
+.save-bar { position: static; }
+.save-bar.show { position: sticky; }
+div.field > span:first-child { display: block; font-size: .85rem; margin-bottom: .3rem; color: var(--muted); }
+p code { word-break: normal; white-space: nowrap; }

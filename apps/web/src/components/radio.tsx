@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Headline, Persona, Slot } from "../api";
 import type { SectionProps } from "./sections";
-import { Area, Check, ListField, Num, Select, Text } from "./fields";
+import { Area, Check, DayPicker, ListField, Num, Select, Text } from "./fields";
 import { VoicePick, type VoiceLibraryList } from "./voices";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -21,19 +21,33 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
   useEffect(() => void admin.voices().then(setLibrary).catch(() => undefined), [admin]);
   const personas = s.personas;
   const schedule = s.schedule;
+  const [editing, setEditing] = useState<number | null>(null);
   const updatePersona = (i: number, patch: Partial<Persona>) => put("personas", personas.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const updateSlot = (i: number, patch: Partial<Slot>) => put("schedule", schedule.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   return (
     <>
+      <h2>More DJs</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         Give your station more than one presenter. Each DJ has their own name, style, voice and favourite genres, and hosts the
         shows you schedule. Outside scheduled shows, the default DJ ({s.dj.name}) is on air.
         {onAir && <> Right now: <strong>{onAir.name}</strong>{onAir.show ? `, ${onAir.show}` : ""}.</>}
       </p>
-
-      <h2>DJs</h2>
-      {personas.map((p, i) => (
+      {personas.map((p, i) => {
+        if (editing !== i) {
+          const v = p.voice ? library?.kokoro.find((x) => x.id === p.voice)?.name ?? p.voice : "station voice";
+          const hosts = schedule.filter((x) => x.personaId === p.id).map((x) => x.show || "a show");
+          return (
+            <div className="card summary-card" key={i}>
+              <div className="summary-text">
+                <strong>{p.name || "Unnamed DJ"}</strong>
+                <span className="muted">{p.bio || p.style} · {v}{hosts.length ? ` · hosts ${hosts.join(", ")}` : ""}</span>
+              </div>
+              <button className="small" onClick={() => setEditing(i)}>Edit</button>
+            </div>
+          );
+        }
+        return (
         <div className="card" key={i}>
           <div className="grid2">
             <Text label="Name" value={p.name} onChange={(name) => updatePersona(i, { name })} />
@@ -53,25 +67,31 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
             />
             <Num label="Talk before every Nth song (0 = station default)" min={0} max={20} value={p.talkEvery} onChange={(talkEvery) => updatePersona(i, { talkEvery })} />
           </div>
-          <button onClick={() => {
-            put("personas", personas.filter((_, j) => j !== i));
-            put("schedule", schedule.filter((x) => x.personaId !== p.id));
-          }}>Remove {p.name || "DJ"}</button>
+          <div className="row">
+            <button className="primary" style={{ flex: "0 0 auto" }} onClick={() => setEditing(null)}>Done</button>
+            <button style={{ flex: "0 0 auto" }} onClick={() => {
+              setEditing(null);
+              put("personas", personas.filter((_, j) => j !== i));
+              put("schedule", schedule.filter((x) => x.personaId !== p.id));
+            }}>Remove {p.name || "DJ"}</button>
+          </div>
         </div>
-      ))}
+        );
+      })}
       <div className="row" style={{ margin: ".8rem 0 1.4rem" }}>
         <button
           style={{ flex: "0 0 auto" }}
           onClick={() => {
             const name = `DJ ${personas.length + 2}`;
             put("personas", [...personas, { id: slug(name, personas.map((p) => p.id)), name, style: "warm, upbeat, concise", bio: "", voiceEngine: "", voice: "", talkEvery: 0, genres: [] }]);
+            setEditing(personas.length);
           }}
         >
           Add a DJ
         </button>
       </div>
 
-      <h2>Weekly schedule</h2>
+      <h2>DJ schedule</h2>
       <p className="muted" style={{ marginTop: 0 }}>Times are in {s.station.timezone}. The first matching slot wins. A slot that ends before it starts runs past midnight.</p>
       {schedule.map((slot, i) => (
         <div className="card" key={i}>
@@ -86,19 +106,10 @@ export function ShowsSection({ s, put, admin }: SectionProps) {
             <Text label="Starts" type="time" value={slot.start} onChange={(start) => updateSlot(i, { start })} />
             <Text label="Ends" type="time" value={slot.end} onChange={(end) => updateSlot(i, { end })} />
           </div>
-          <div className="row" style={{ marginBottom: ".8rem" }}>
-            {DAYS.map((d, n) => (
-              <label key={d} className="check" style={{ flex: "0 0 auto", marginBottom: 0 }}>
-                <input
-                  type="checkbox"
-                  checked={slot.days.includes(n)}
-                  onChange={(e) => updateSlot(i, { days: e.target.checked ? [...slot.days, n].sort() : slot.days.filter((x) => x !== n) })}
-                />
-                {d}
-              </label>
-            ))}
+          <div className="slot-foot">
+            <DayPicker value={slot.days} onChange={(days) => updateSlot(i, { days })} />
+            <button className="small" onClick={() => put("schedule", schedule.filter((_, j) => j !== i))}>Remove</button>
           </div>
-          <button onClick={() => put("schedule", schedule.filter((_, j) => j !== i))}>Remove show</button>
         </div>
       ))}
       <div className="row" style={{ marginTop: ".8rem" }}>

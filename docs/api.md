@@ -220,7 +220,7 @@ curl -X PUT -H "$AUTH" -H 'content-type: application/json' $DJARR/api/admin/sett
 
 Bad values get a `400` with the reason. Setting `brain.provider` to `hosted` is refused for now (that's coming later).
 
-The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](../apps/controller/src/settings.ts). Top level keys: `station`, `brain`, `voice`, `dj`, `personas`, `schedule`, `news`, `imaging`, `talk`, `aiMusic`, `sources`, `access`, `requests`, `setupComplete`.
+The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](../apps/controller/src/settings.ts). Top level keys: `station`, `brain`, `voice`, `dj`, `personas`, `schedule`, `news`, `imaging`, `talk`, `aiMusic`, `sources`, `access`, `requests`, `setupComplete`. `voice` is `{ engine, voice, speed, delivery }`, where `delivery` (`calm`, `natural` or `lively`) only matters for Chatterbox.
 
 ### Library
 
@@ -229,6 +229,17 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | `GET /api/admin/library` | `{ total, bySource }` |
 | `POST /api/admin/library/scan` | Rescan every source. Returns the counts. |
 | `POST /api/admin/sources/:name/test` | Test `navidrome`, `jellyfin` or `plex`. Body is that source's settings. `502` with the error if it can't connect. |
+| `GET /api/admin/library/genres` | The 40 most common genres in the library: `{ items: [{ genre, count }] }` |
+| `POST /api/admin/stations/preview` | Which songs an extra station would play. Body `{ genres, artists, decades }`, returns `{ count, sample }` |
+
+### Voices
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/admin/voices` | The voice library: `{ kokoro: [...], clips: [...], builtin: [...] }`. Each voice has `id`, `name`, `kind`, and for Kokoro voices `lang`, `accent` and `gender`. |
+| `POST /api/admin/voices/preview` | Hear a voice. Body `{ "engine": "chatterbox", "voice": "am_michael", "text": "optional line" }`. Returns a WAV. Leave both out for the station's own voice. |
+| `PUT /api/admin/voices/clips/:name` | Save your own reference clip for Chatterbox. Body `{ "audio": "<base64 WAV>" }`, 5 to 20 seconds of clear speech. Only use a voice you have the right to use. |
+| `DELETE /api/admin/voices/clips/:name` | Delete a clip |
 
 ### Brain and usage
 
@@ -256,7 +267,7 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | `GET /api/admin/talk/episodes` | The last 50 episodes with status and progress, plus what's being made and what's airing |
 | `GET /api/admin/talk/episodes/:id` | One episode with its full transcript |
 | `POST /api/admin/talk/produce` | Make an episode now. Body `{ "showId": "talk-it-out", "air": false }`. With `air: true` it goes on air by itself once ready. `202` with the new id. Needs a brain. |
-| `GET /api/admin/talk/templates` | The show template gallery: `{ items: [{ blurb, mix, show }] }` |
+| `GET /api/admin/talk/templates` | The show template gallery: `{ items: [{ blurb, mix, show, voices }] }`. `voices` is `{ host, guest }`, the recommended Kokoro voice ids for the cast (Chatterbox copies them). |
 | `POST /api/admin/talk/episodes/:id/air` | Put a ready episode on air now |
 | `DELETE /api/admin/talk/episodes/:id` | Delete an episode and its audio. `409` if it's being made or on air. |
 

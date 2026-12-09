@@ -136,7 +136,9 @@ export function Tuner({ stations, active, playing, label, prevLabel, nextLabel, 
                 type="button"
                 className={`tuner-mark ${i % 2 ? "low" : "high"}${i === 0 && n > 1 ? " first" : ""}${i === n - 1 && n > 1 ? " last" : ""}${isActive ? " active" : ""}${lit ? " lit" : ""}`}
                 // Labels alternate above and below the scale, so each can be as wide as the gap to its row neighbour.
-                style={{ left: `${positionOf(i, n)}%`, maxWidth: n > 2 ? `min(7.5rem, calc(${168 / (n - 1)}% - .5rem))` : undefined }}
+                // Labels on the same row sit two stations apart. The end ones hang off one side of
+                // their mark instead of centring on it, so they get half the room.
+                style={{ left: `${positionOf(i, n)}%`, maxWidth: n > 2 ? `min(7.5rem, calc(${(i === 0 || i === n - 1 ? 84 : 168) / (n - 1)}% - .5rem))` : undefined }}
                 aria-pressed={isActive}
                 aria-label={`${s.name}, ${frequencyAt(positionOf(i, n))} FM, ${s.sub}`}
                 onClick={() => onTune(s.id)}

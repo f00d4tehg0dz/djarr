@@ -12,6 +12,10 @@ export interface SectionProps {
   put: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   admin: AdminApi;
   languages: { code: string; name: string }[];
+  /** Save pending edits before an action that reads the saved settings. */
+  saveFirst?: () => Promise<void>;
+  /** Shown inside the first-run wizard: keep it to the essentials. */
+  wizard?: boolean;
 }
 
 const PROVIDERS = [
@@ -29,6 +33,23 @@ const DEFAULT_URLS: Record<string, string> = {
   gemini: "",
 };
 
+const TIMEZONES: string[] = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    return [];
+  }
+})();
+
+/** The browser's time zone, a better first guess than UTC. */
+export function browserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
 export function StationSection({ s, set, languages }: SectionProps) {
   const loc = s.station.location;
   return (
@@ -42,7 +63,14 @@ export function StationSection({ s, set, languages }: SectionProps) {
           onChange={(language) => set("station", { language })}
           options={languages.map((l) => ({ value: l.code, label: l.name }))}
         />
-        <Text label="Time zone" value={s.station.timezone} placeholder="Europe/London" onChange={(timezone) => set("station", { timezone })} hint="An IANA name, used for time checks." />
+        <label className="field">
+          <span>Time zone</span>
+          <input list="djarr-timezones" value={s.station.timezone} placeholder="Europe/London" onChange={(e) => set("station", { timezone: e.target.value })} />
+          <datalist id="djarr-timezones">
+            {TIMEZONES.map((z) => <option key={z} value={z} />)}
+          </datalist>
+          <small className="muted">Used for time checks and the show schedules.</small>
+        </label>
       </div>
       <Check
         label="Mention the weather"
@@ -70,7 +98,7 @@ export function DjSection({ s, set }: SectionProps) {
         <Num label="Talk before every Nth song" min={1} max={20} value={s.dj.talkEvery} onChange={(talkEvery) => set("dj", { talkEvery })} />
       </div>
       <Area label="Style (how the DJ talks on air)" value={s.dj.style} onChange={(style) => set("dj", { style })} />
-      <Text label="Bio (shown to listeners)" value={s.dj.bio} placeholder={s.dj.style} hint="One line about them. Empty uses their style." onChange={(bio) => set("dj", { bio })} />
+      <Text label="Bio (shown to listeners)" value={s.dj.bio} placeholder={s.dj.style} hint="One line about them. Empty uses their style. Their voice is picked under Voice." onChange={(bio) => set("dj", { bio })} />
       <div className="grid2">
         <Num label="Most words per break" min={10} max={150} value={s.dj.maxWords} onChange={(maxWords) => set("dj", { maxWords })} />
         <div />
@@ -80,7 +108,7 @@ export function DjSection({ s, set }: SectionProps) {
   );
 }
 
-export function BrainSection({ s, set, admin }: SectionProps) {
+export function BrainSection({ s, set, admin, saveFirst }: SectionProps) {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [usage, setUsage] = useState<{ tokensToday: number; dailyBudget: number } | null>(null);
   useEffect(() => void admin.usage().then(setUsage).catch(() => undefined), [admin]);
@@ -100,6 +128,10 @@ export function BrainSection({ s, set, admin }: SectionProps) {
             <Text label="Model" value={s.brain.model} onChange={(model) => set("brain", { model })} placeholder="qwen3:4b" />
             {(p === "ollama" || p === "openai") && <Text label="Server URL" value={s.brain.baseUrl} onChange={(baseUrl) => set("brain", { baseUrl })} />}
             {p !== "ollama" && <Text label="API key" type="password" value={s.brain.apiKey} onChange={(apiKey) => set("brain", { apiKey })} />}
+          </div>
+          <details className="more">
+            <summary>More settings</summary>
+            <div className="grid2">
             <Num label="Creativity (temperature)" min={0} max={2} step={0.1} value={s.brain.temperature} onChange={(temperature) => set("brain", { temperature })} />
             <Num
               label="Daily token budget (0 = no limit)"
@@ -109,7 +141,8 @@ export function BrainSection({ s, set, admin }: SectionProps) {
               onChange={(dailyTokenBudget) => set("brain", { dailyTokenBudget })}
               hint={usage ? `Used today: about ${usage.tokensToday.toLocaleString()} tokens. When the budget runs out, the music keeps going with simple links.` : undefined}
             />
-          </div>
+            </div>
+          </details>
           <div className="row">
             <button
               type="button"
@@ -117,6 +150,7 @@ export function BrainSection({ s, set, admin }: SectionProps) {
               onClick={async () => {
                 setResult({ ok: true, text: "Asking…" });
                 try {
+                  await saveFirst?.();
                   const r = await admin.testBrain();
                   setResult({ ok: true, text: `Replied “${r.reply}” in ${r.ms} ms` });
                 } catch (err) {
@@ -128,7 +162,7 @@ export function BrainSection({ s, set, admin }: SectionProps) {
             </button>
             <span className={result?.ok ? "ok" : "bad"}>{result?.text}</span>
           </div>
-          <small className="muted">Save first if you changed anything above. Small models that work well: qwen3:4b, qwen3:1.7b, gemma3:4b.</small>
+          <small className="muted">Small models that work well: qwen3:4b, qwen3:1.7b, gemma3:4b.</small>
         </>
       )}
     </>
@@ -136,41 +170,50 @@ export function BrainSection({ s, set, admin }: SectionProps) {
 }
 
 export function VoiceSection({ s, set, admin }: SectionProps) {
+  const engine = s.voice.engine;
+  const fromLibrary = engine === "chatterbox" || engine === "kokoro";
   return (
     <>
-    <div className="grid2">
-      <Select
-        label="Voice engine"
-        value={s.voice.engine}
-        onChange={(engine) => set("voice", { engine })}
-        options={[
-          { value: "chatterbox", label: "Chatterbox (most realistic, 23 languages, needs its container)" },
-          { value: "kokoro", label: "Kokoro (natural, light, 9 languages)" },
-          { value: "piper", label: "Piper (lightest, most languages)" },
-          { value: "none", label: "No talking" },
-        ]}
-      />
-      <Text
-        label="Voice (blank = default for the language)"
-        value={s.voice.voice}
-        onChange={(voice) => set("voice", { voice })}
-        placeholder={s.voice.engine === "chatterbox" ? "a Kokoro voice like am_michael, or a clip in models/refs" : "af_heart or en_US-lessac-medium"}
-      />
-      <Num label="Speed" min={0.5} max={2} step={0.05} value={s.voice.speed} onChange={(speed) => set("voice", { speed })} />
-      {s.voice.engine === "chatterbox" && (
+      <div className="grid2">
         <Select
-          label="Delivery"
-          value={s.voice.delivery ?? "natural"}
-          onChange={(delivery) => set("voice", { delivery: delivery as Settings["voice"]["delivery"] })}
+          label="Voice engine"
+          value={engine}
+          onChange={(next) => set("voice", { engine: next })}
           options={[
-            { value: "calm", label: "Calm (late night, easy listening)" },
-            { value: "natural", label: "Natural" },
-            { value: "lively", label: "Lively (more feeling, more acting)" },
+            { value: "chatterbox", label: "Chatterbox (most realistic)" },
+            { value: "kokoro", label: "Kokoro (natural and light)" },
+            { value: "piper", label: "Piper (lightest, most languages)" },
+            { value: "none", label: "No talking" },
           ]}
+          hint={engine === "chatterbox" ? "23 languages. Runs in its own container; falls back to Kokoro if that is down." : engine === "kokoro" ? "9 languages." : undefined}
         />
-      )}
-    </div>
-    {s.voice.engine !== "none" && s.voice.engine !== "tone" && <VoiceLibrary s={s} set={set} admin={admin} />}
+        {engine === "chatterbox" ? (
+          <Select
+            label="Delivery"
+            value={s.voice.delivery ?? "natural"}
+            onChange={(delivery) => set("voice", { delivery: delivery as Settings["voice"]["delivery"] })}
+            options={[
+              { value: "calm", label: "Calm (late night, easy listening)" },
+              { value: "natural", label: "Natural" },
+              { value: "lively", label: "Lively (more feeling, more acting)" },
+            ]}
+          />
+        ) : engine === "piper" ? (
+          <Text label="Voice (blank = default for the language)" value={s.voice.voice} onChange={(voice) => set("voice", { voice })} placeholder="en_US-lessac-medium" />
+        ) : (
+          <div />
+        )}
+        {engine !== "none" && (
+          <label className="field range-field">
+            <span>
+              Speed <output>{s.voice.speed.toFixed(2)}×</output>
+            </span>
+            <input type="range" min={0.5} max={1.5} step={0.05} value={s.voice.speed} onChange={(e) => set("voice", { speed: Number(e.target.value) })} aria-label="Speed" />
+          </label>
+        )}
+      </div>
+      {fromLibrary && !s.voice.voice && <p className="muted">Using the default voice for the language. Pick one below to choose your own.</p>}
+      {engine !== "none" && engine !== "tone" && <VoiceLibrary s={s} set={set} admin={admin} />}
     </>
   );
 }
@@ -199,7 +242,7 @@ function SourceTest({ admin, name, cfg }: { admin: AdminApi; name: string; cfg: 
   );
 }
 
-export function MusicSection({ s, set, admin }: SectionProps) {
+export function MusicSection({ s, set, admin, wizard, saveFirst }: SectionProps) {
   const [lib, setLib] = useState<{ total: number; bySource: Record<string, number> } | null>(null);
   const [scanning, setScanning] = useState(false);
   useEffect(() => void admin.library().then(setLib).catch(() => undefined), [admin]);
@@ -253,6 +296,7 @@ export function MusicSection({ s, set, admin }: SectionProps) {
         onClick={async () => {
           setScanning(true);
           try {
+            await saveFirst?.();
             setLib(await admin.rescan());
           } finally {
             setScanning(false);
@@ -261,8 +305,8 @@ export function MusicSection({ s, set, admin }: SectionProps) {
       >
         {scanning ? "Scanning…" : "Rescan library now"}
       </button>
-      <small className="muted" style={{ display: "block", marginTop: ".4rem" }}>Save server changes before rescanning. Libraries are rescanned every hour.</small>
-      <HitsSection s={s} set={set} admin={admin} />
+      <small className="muted" style={{ display: "block", marginTop: ".4rem" }}>Libraries are rescanned every hour by themselves.</small>
+      {!wizard && <HitsSection s={s} set={set} admin={admin} />}
     </>
   );
 }

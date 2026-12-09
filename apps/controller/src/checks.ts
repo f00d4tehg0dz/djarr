@@ -122,8 +122,8 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
     const eps = app.episodes.list(10);
     const ready = eps.filter((e) => e.status === "ready").length;
     const lastFailed = eps.find((e) => e.status === "failed");
-    if (!ready && lastFailed) return { id: "talk", name: "Talk channel", level: "bad", detail: `No episode is ready. The last one failed: ${lastFailed.error ?? "unknown error"}`, fix: "Fix the cause above, then Make an episode under Talk." };
-    if (!ready) return { id: "talk", name: "Talk channel", level: "warn", detail: "No episode is ready yet, so the channel plays music.", fix: "Make an episode under Talk." };
+    if (!ready && lastFailed) return { id: "talk", name: "Talk channel", level: "bad", detail: `No episode is ready. The last one failed: ${lastFailed.error ?? "unknown error"}`, fix: "Fix the cause above, then Make an episode under Talk shows." };
+    if (!ready) return { id: "talk", name: "Talk channel", level: "warn", detail: "No episode is ready yet, so the channel plays music.", fix: "Make an episode under Talk shows." };
     const airing = app.talk.nowAiring();
     return { id: "talk", name: "Talk channel", level: "ok", detail: `${ready} episode${ready === 1 ? "" : "s"} ready${airing ? `; on air: ${airing.title}` : ""}.` };
   };
