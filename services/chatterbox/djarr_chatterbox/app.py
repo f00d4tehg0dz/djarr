@@ -53,7 +53,8 @@ def to_wav(samples: np.ndarray, rate: int) -> bytes:
 
 
 def change_speed(samples: np.ndarray, speed: float) -> np.ndarray:
-    if abs(speed - 1.0) < 0.02 or samples.size == 0:
+    # Time-stretching is what makes a voice sound robotic, so small tweaks are skipped.
+    if abs(speed - 1.0) < 0.12 or samples.size == 0:
         return samples
     import librosa
 

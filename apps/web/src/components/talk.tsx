@@ -128,8 +128,22 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
                 { value: "conversation", label: "Conversation (cast discusses topics)" },
               ]}
             />
-            <Num label="Length (minutes)" min={10} max={180} value={show.durationMinutes} onChange={(durationMinutes) => updateShow(i, { durationMinutes })} />
-            <Num label={show.format === "call-in" ? "Calls per episode" : "Topics per episode"} min={1} max={10} value={show.segments} onChange={(segments) => updateShow(i, { segments })} />
+            <Select
+              label="Episode length"
+              value={String(show.durationMinutes)}
+              onChange={(v) => updateShow(i, { durationMinutes: Number(v) })}
+              options={[...new Set([15, 30, 45, 60, 90, 120, 180, show.durationMinutes])]
+                .sort((a, b) => a - b)
+                .map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`.replace("1.5 hours", "90 minutes") }))}
+              hint="Every episode fills this whole slot on the schedule."
+            />
+            <Num
+              label={`${show.format === "call-in" ? "Calls" : "Topics"} per episode${show.songsPerBreak !== null || !show.musicBreaks ? " (at least)" : ""}`}
+              min={1}
+              max={20}
+              value={show.segments}
+              onChange={(segments) => updateShow(i, { segments })}
+            />
           </div>
           <Area label="Premise" value={show.premise} onChange={(premise) => updateShow(i, { premise })} />
           <ListField label="Topics (comma-separated)" value={show.topics} onChange={(topics) => updateShow(i, { topics })} />
@@ -144,11 +158,11 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
             }
             options={[
               { value: "fill", label: `Enough to fill ${show.durationMinutes} minutes (mostly music)` },
-              { value: "1", label: "1 song per break (talk-heavy)" },
+              { value: "1", label: "1 song per break (talk-heavy: more calls to fill the time)" },
               { value: "2", label: "2 songs per break" },
               { value: "3", label: "3 songs per break" },
               { value: "4", label: "4 songs per break" },
-              { value: "none", label: "None: straight talk" },
+              { value: "none", label: "None: straight talk the whole way through" },
             ]}
           />
           <Check label="Say on air that it's entertainment and the cast is fictional (recommended)" value={show.disclaimer} onChange={(disclaimer) => updateShow(i, { disclaimer })} />

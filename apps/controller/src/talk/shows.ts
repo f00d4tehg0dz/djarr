@@ -25,7 +25,7 @@ export const ShowTemplate = z.object({
   premise: z.string().default(""),
   durationMinutes: z.number().int().min(10).max(180).default(90),
   /** Calls (call-in) or topics (conversation) per episode. */
-  segments: z.number().int().min(1).max(10).default(6),
+  segments: z.number().int().min(1).max(20).default(6),
   topics: z.array(z.string()).default([]),
   host: Character,
   /** The second voice: the resident expert or co-host. */

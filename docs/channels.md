@@ -109,7 +109,11 @@ Every template comes with voices picked for its cast. With Chatterbox on (or Kok
 
 Add one, tweak the names and premise if you like, save, and make an episode. **Copy as JSON** on any show gives you something you can paste into another djarr with **Paste a show (JSON)**.
 
-**Music between segments** sets the talk/music mix. "Enough to fill" pads the episode out to the show's length with songs (mostly music). "1 song per break" keeps it talky; the episode just ends early and the channel carries on with reruns or music. "None" is straight talk.
+**Episode length** is how long the show runs on the schedule (15 minutes to 3 hours), and every episode fills all of it.
+
+**Music between segments** sets the talk/music mix. "Enough to fill" keeps your number of calls and pads the rest with songs (mostly music). "1 song per break" keeps it talky: djarr plans more calls so the talk fills the time, and tops up with an extra song here and there if the talk runs short. "None" is straight talk the whole way, so a 60 minute show gets a lot of calls (it takes longer to make).
+
+Every character gets their own voice. The host and second voice keep the ones you picked; each caller gets a different voice that nobody else on that episode uses, and the brain says whether each caller is a woman or a man so the voice fits. With Chatterbox there are 27 to pick from.
 
 On a CPU only box a 90 minute episode (about 40 minutes of speech) takes roughly 15 to 40 minutes to write and record, which is why it happens hours early.
 

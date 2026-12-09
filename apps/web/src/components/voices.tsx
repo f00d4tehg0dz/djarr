@@ -16,7 +16,7 @@ const LANG_NAMES: Record<string, string> = { en: "English", es: "Spanish", fr: "
  */
 export function VoiceLibrary({ s, set, admin }: Props) {
   const engine = s.voice.engine;
-  const [lib, setLib] = useState<{ kokoro: LibraryVoice[]; clips: LibraryVoice[] } | null>(null);
+  const [lib, setLib] = useState<VoiceLibraryList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const stationLang = s.station.language.toLowerCase().split("-")[0]!;
   const [lang, setLang] = useState<string>(stationLang);
@@ -61,7 +61,7 @@ export function VoiceLibrary({ s, set, admin }: Props) {
   }
 
   function use(v: LibraryVoice) {
-    if (v.kind === "clip" || engine === "chatterbox") set("voice", { engine: "chatterbox", voice: v.id });
+    if (v.kind !== "kokoro" || engine === "chatterbox") set("voice", { engine: "chatterbox", voice: v.id });
     else set("voice", { engine: "kokoro", voice: v.id });
   }
 
@@ -71,7 +71,9 @@ export function VoiceLibrary({ s, set, admin }: Props) {
       <li key={`${v.kind}:${v.id}`} className={`voice-card${active ? " active" : ""}`}>
         <div className="voice-who">
           <strong>{v.name}</strong>
-          <span className="muted">{v.kind === "clip" ? `Your clip · ${v.seconds}s · Chatterbox only` : `${v.accent} · ${v.gender}`}</span>
+          <span className="muted">
+            {v.kind === "clip" ? `Your clip · ${v.seconds}s · Chatterbox only` : v.kind === "builtin" ? "A real recording that ships with Chatterbox" : `${v.accent} · ${v.gender}`}
+          </span>
         </div>
         <div className="voice-actions">
           <button type="button" onClick={() => void preview(v)} disabled={busy !== null} aria-label={`Play ${v.name}`}>
@@ -123,7 +125,9 @@ export function VoiceLibrary({ s, set, admin }: Props) {
               <option value="male">Male</option>
             </select>
           </div>
-          {lib.clips.length > 0 && <ul className="voice-grid">{lib.clips.map(card)}</ul>}
+          {engine === "chatterbox" && (lib.clips.length > 0 || (lib.builtin ?? []).length > 0) && (
+            <ul className="voice-grid">{[...lib.clips, ...(lib.builtin ?? [])].map(card)}</ul>
+          )}
           <ul className="voice-grid">{shown.map(card)}</ul>
           {shown.length === 0 && <p className="muted">No Kokoro voices for that language. With Chatterbox, any of the others will speak it.</p>}
         </>
@@ -217,7 +221,7 @@ function ClipUpload({ admin, onSaved }: { admin: AdminApi; onSaved: (id: string)
   );
 }
 
-export type VoiceLibraryList = { kokoro: LibraryVoice[]; clips: LibraryVoice[] };
+export type VoiceLibraryList = { kokoro: LibraryVoice[]; clips: LibraryVoice[]; builtin?: LibraryVoice[] };
 
 const ENGINE_NAMES: Record<string, string> = { chatterbox: "Chatterbox", kokoro: "Kokoro", piper: "Piper", tone: "Test tone", none: "No voice" };
 
@@ -245,7 +249,8 @@ export function VoicePick(props: {
   const kokoro = library?.kokoro ?? [];
   const groups = [...new Set(kokoro.map((v) => v.accent!))];
   // A voice typed in by hand (or from an older version) still shows up.
-  const known = voice === "" || kokoro.some((v) => v.id === voice) || (library?.clips ?? []).some((v) => v.id === voice);
+  const extras = [...(library?.clips ?? []), ...(library?.builtin ?? [])];
+  const known = voice === "" || kokoro.some((v) => v.id === voice) || extras.some((v) => v.id === voice);
 
   async function play() {
     player.current?.pause();
@@ -280,9 +285,9 @@ export function VoicePick(props: {
             <select value={voice} onChange={(e) => onChange({ voiceEngine: engine, voice: e.target.value })}>
               <option value="">Default for the language</option>
               {!known && <option value={voice}>{voice}</option>}
-              {effective === "chatterbox" && library.clips.length > 0 && (
-                <optgroup label="Your clips">
-                  {library.clips.map((v) => (
+              {effective === "chatterbox" && extras.length > 0 && (
+                <optgroup label="Your clips and Chatterbox's own">
+                  {extras.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.name}
                     </option>

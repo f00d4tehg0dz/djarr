@@ -6,7 +6,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { languagePack } from "../src/i18n.js";
 import { occurrences } from "../src/talk/channel.js";
-import { Casting, toLines } from "../src/talk/producer.js";
+import { Casting, musicPlan, plannedSegments, toLines } from "../src/talk/producer.js";
 import { CALL_IN_SHOW, ShowTemplate } from "../src/talk/shows.js";
 import { SHOW_PRESETS } from "../src/talk/templates.js";
 import { encodeWav, joinClips, parseWav } from "../src/talk/wav.js";
@@ -207,8 +207,54 @@ describe("talk channel", () => {
     const id = t.app.producer.enqueue({ ...CALL_IN_SHOW, songsPerBreak: 1 });
     await t.app.producer.idle();
     const items = t.app.episodes.get(id)!.manifest!.items;
-    // Opening, call, close: two breaks of one song each.
-    expect(items.map((i) => i.kind)).toEqual(["talk", "music", "talk", "music", "talk"]);
+    const kinds = items.map((i) => i.kind);
+    // Opening, call, close, with music in both breaks and none after the close.
+    expect(kinds.filter((k) => k === "talk").length).toBe(3);
+    expect(kinds[0]).toBe("talk");
+    expect(kinds.at(-1)).toBe("talk");
+    // The fake brain only writes one short call, so music tops it up to the full 90 minutes.
+    const songs = kinds.filter((k) => k === "music").length;
+    expect(songs).toBeGreaterThan(2);
+  });
+
+  it("plans enough calls to fill the slot when the music per break is fixed", () => {
+    const show = { ...CALL_IN_SHOW, durationMinutes: 60, segments: 3, songsPerBreak: 1 };
+    // (3600 - 150) / (270 + 210) = 7.2
+    expect(plannedSegments(show, 210)).toBe(7);
+    expect(plannedSegments({ ...show, durationMinutes: 30 }, 210)).toBe(3);
+    expect(plannedSegments({ ...show, musicBreaks: false }, 210)).toBe(13);
+    expect(plannedSegments({ ...show, songsPerBreak: null }, 210)).toBe(3);
+    expect(plannedSegments({ ...show, durationMinutes: 180, musicBreaks: false }, 210)).toBe(20);
+  });
+
+  it("spreads music across the breaks so the episode runs its full length", () => {
+    const show = { ...CALL_IN_SHOW, durationMinutes: 60, songsPerBreak: 1 };
+    // 40 minutes of talk in 5 parts: 4 breaks need 20 min of songs (6 at 200 s).
+    expect(musicPlan(show, [300, 600, 600, 600, 300], 200)).toEqual([2, 2, 1, 1, 0]);
+    // Plenty of talk: just the one song per break.
+    expect(musicPlan(show, [600, 900, 900, 900, 300], 200)).toEqual([1, 1, 1, 1, 0]);
+    expect(musicPlan({ ...show, musicBreaks: false }, [300, 300], 200)).toEqual([0, 0]);
+  });
+
+  it("gives every caller a voice of their own that fits them, and never stretches chatterbox voices", () => {
+    const show = { ...CALL_IN_SHOW, host: { ...CALL_IN_SHOW.host, voiceEngine: "chatterbox" as const, voice: "am_fenrir" }, guest: { ...CALL_IN_SHOW.guest!, voiceEngine: "chatterbox" as const, voice: "af_sky" } };
+    const casting = new Casting(show, { engine: "chatterbox", voice: "", speed: 1, delivery: "natural" }, languagePack("en"), () => 0);
+    casting.castCallers([{ gender: "female" }, { gender: "male" }, { gender: "female" }, { gender: null }]);
+    const line = (role: "caller") => ({ role, name: "x", text: "hi" });
+    const voices = [0, 1, 2, 3].map((i) => casting.for(line("caller"), i));
+    expect(new Set(voices.map((v) => v.choice.voice)).size).toBe(4);
+    expect(voices.map((v) => v.choice.voice)).not.toContain("am_fenrir");
+    expect(voices.map((v) => v.choice.voice)).not.toContain("af_sky");
+    expect(voices[0]!.choice.voice).toMatch(/^[ab]f_/);
+    expect(voices[1]!.choice.voice).toMatch(/^[ab]m_/);
+    expect(voices[2]!.choice.voice).toMatch(/^[ab]f_/);
+    expect(voices.every((v) => v.speed === 1 && v.choice.engine === "chatterbox")).toBe(true);
+  });
+
+  it("picks a guest voice of the other gender to the host when none is set", () => {
+    const casting = new Casting(CALL_IN_SHOW, { engine: "chatterbox", voice: "am_michael", speed: 1, delivery: "natural" }, languagePack("en"));
+    expect(casting.for({ role: "host", name: "Remy", text: "" }, 0).choice.voice).toBe("am_michael");
+    expect(casting.for({ role: "guest", name: "June", text: "" }, 0).choice.voice).toMatch(/^[ab]f_/);
   });
 
   it("airs an episode by itself once it's made, when asked", async () => {

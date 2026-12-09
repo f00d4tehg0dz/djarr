@@ -21,14 +21,33 @@ type Plan = { title: string; callers: Caller[]; topics: string[] };
 
 const SPEEDS = [1, 0.94, 1.06, 0.9, 1.1, 0.97, 1.03];
 
-/** Who speaks with which voice. Callers get distinct voices where the language has them. */
+/**
+ * Kokoro's English voices: with Chatterbox every one of them is a distinct
+ * voice in any language, so callers each get their own.
+ */
+export const CHATTERBOX_CAST_POOL = [
+  "af_bella", "af_nicole", "af_sarah", "af_sky", "af_nova", "af_river", "af_jessica", "af_kore", "af_aoede", "af_alloy", "af_heart",
+  "bf_emma", "bf_alice", "bf_isabella", "bf_lily",
+  "am_michael", "am_adam", "am_eric", "am_liam", "am_onyx", "am_puck", "am_echo", "am_fenrir",
+  "bm_george", "bm_lewis", "bm_daniel", "bm_fable",
+];
+
+type Gender = "female" | "male";
+const genderOf = (voice: string): Gender | null => (/^[a-z][fm]_/.test(voice) ? (voice[1] === "f" ? "female" : "male") : null);
+
+/**
+ * Who speaks with which voice. Host and guest keep theirs; every caller gets
+ * a voice of their own (matching their gender where we know it) that nobody
+ * else on the episode uses, as long as the pool lasts.
+ */
 export class Casting {
   private host: VoiceChoice;
   private guest: VoiceChoice;
   private pool: VoiceChoice[];
+  private callers = new Map<number, { choice: VoiceChoice; speed: number }>();
   readonly fallback: VoiceChoice;
 
-  constructor(show: ShowTemplate, voice: Settings["voice"], pack: LanguagePack) {
+  constructor(show: ShowTemplate, voice: Settings["voice"], pack: LanguagePack, private shuffle: (n: number) => number = (n) => Math.floor(Math.random() * n)) {
     const base = chooseVoice(voice, pack);
     if (!base) throw new Error("The talk channel needs a voice. Choose a voice engine under Voice.");
     this.fallback = base;
@@ -40,13 +59,17 @@ export class Casting {
       const fallback = e === d.engine ? d.voice : (chooseVoice({ ...voice, engine: e, voice: "" }, pack)?.voice ?? d.voice);
       return { engine: e, voice: c.voice || fallback, lang: pack.code };
     };
-    const pool =
-      engine === "tone"
-        ? []
-        : (pack.voicePool?.[engine === "chatterbox" ? "kokoro" : engine] ?? []).filter((v) => v !== base.voice).map((v) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice);
+    const names =
+      engine === "tone" ? [] : engine === "chatterbox" ? CHATTERBOX_CAST_POOL : (pack.voicePool?.[engine] ?? []);
+    const pool = names.filter((v) => v !== base.voice).map((v) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice);
     this.host = own(show.host, base);
-    this.guest = own(show.guest, pool[0] ?? base);
-    this.pool = pool.length > 1 ? pool.slice(1) : pool.length ? pool : [base];
+    // The guest's default is a pool voice of the other gender to the host, so they're easy to tell apart.
+    const hostGender = genderOf(this.host.voice);
+    const guestDefault = pool.find((v) => v.voice !== this.host.voice && hostGender && genderOf(v.voice) !== hostGender) ?? pool.find((v) => v.voice !== this.host.voice) ?? base;
+    this.guest = own(show.guest, guestDefault);
+    const taken = new Set([this.host.voice, this.guest.voice]);
+    this.pool = pool.filter((v) => !taken.has(v.voice));
+    if (!this.pool.length) this.pool = pool.length ? pool : [base];
   }
 
   /** Every engine that will speak on this episode. */
@@ -54,13 +77,63 @@ export class Casting {
     return [this.host, this.guest, ...this.pool].map((c) => c.engine);
   }
 
+  /** Give each caller their own voice before recording. */
+  castCallers(callers: { gender?: Gender | null }[]): void {
+    const free = [...this.pool];
+    for (let i = free.length - 1; i > 0; i--) {
+      const j = this.shuffle(i + 1);
+      [free[i], free[j]] = [free[j]!, free[i]!];
+    }
+    callers.forEach((c, i) => {
+      let at = c.gender ? free.findIndex((v) => genderOf(v.voice) === c.gender) : -1;
+      if (at < 0 && free.length) at = 0;
+      const choice = at >= 0 ? free.splice(at, 1)[0]! : this.pool[i % this.pool.length]!;
+      // Same voice as someone else on air? Nudge the pace so they sound different.
+      // Chatterbox voices are all distinct, and stretching audio makes it sound robotic, so it never gets nudged.
+      const shared = at < 0 && choice.engine !== "chatterbox";
+      this.callers.set(i, { choice, speed: shared ? SPEEDS[(i + 1) % SPEEDS.length]! : 1 });
+    });
+  }
+
   for(line: Line, callerIndex: number): { choice: VoiceChoice; speed: number } {
     if (line.role === "host") return { choice: this.host, speed: 1 };
-    if (line.role === "guest") return { choice: this.guest, speed: 0.97 };
+    if (line.role === "guest") return { choice: this.guest, speed: this.guest.engine === "chatterbox" ? 1 : 0.97 };
+    const cast = this.callers.get(callerIndex);
+    if (cast) return cast;
     const choice = this.pool[callerIndex % this.pool.length]!;
-    // Same voice as someone else on air? Nudge the pace so callers sound different.
-    return { choice, speed: SPEEDS[(callerIndex + 1) % SPEEDS.length]! };
+    return { choice, speed: choice.engine === "chatterbox" ? 1 : SPEEDS[(callerIndex + 1) % SPEEDS.length]! };
   }
+}
+
+/** Rough talk length of one call or topic (600 to 800 words), and of the opening and close together. */
+const SEGMENT_TALK_SECONDS = 270;
+const OPEN_CLOSE_SECONDS = 150;
+
+/**
+ * How many calls or topics an episode needs to fill its length. With music
+ * filling the gaps the show's own count stands; when the music per break is
+ * fixed (or there is none), there need to be enough segments to fill the
+ * time with talk instead of finishing early.
+ */
+export function plannedSegments(show: ShowTemplate, avgSongSeconds: number): number {
+  const songs = !show.musicBreaks ? 0 : show.songsPerBreak;
+  if (songs === null) return show.segments;
+  const per = SEGMENT_TALK_SECONDS + songs * avgSongSeconds;
+  const need = Math.round((show.durationMinutes * 60 - OPEN_CLOSE_SECONDS) / per);
+  return Math.min(20, Math.max(show.segments, need, 1));
+}
+
+/** Songs after each talk part so the episode runs its full length. */
+export function musicPlan(show: ShowTemplate, talkSeconds: number[], avgSongSeconds: number): number[] {
+  const gaps = Math.max(1, talkSeconds.length - 1);
+  const out = talkSeconds.map(() => 0);
+  if (!show.musicBreaks) return out;
+  const talk = talkSeconds.reduce((n, x) => n + x, 0);
+  const fill = Math.max(0, Math.round((show.durationMinutes * 60 - talk) / avgSongSeconds));
+  // A fixed number per break, topped up if the talk ran short so the show still fills its slot.
+  const total = show.songsPerBreak === null ? fill : Math.max(show.songsPerBreak * gaps, fill);
+  for (let i = 0; i < gaps; i++) out[i] = Math.floor(total / gaps) + (i < total % gaps ? 1 : 0);
+  return out;
 }
 
 function asRole(speaker: unknown, show: ShowTemplate): Line["role"] {
@@ -162,9 +235,11 @@ export class EpisodeProducer {
         .list(10)
         .filter((e) => e.showId === show.id && e.status === "ready")
         .map((e) => e.title);
-      const plan = this.toPlan(await this.ask(brain, outlinePrompt(show, pack, avoid), 1200), show);
+      const planned = { ...show, segments: plannedSegments(show, this.deps.avgSongSeconds()) };
+      const plan = this.toPlan(await this.ask(brain, outlinePrompt(planned, pack, avoid), 1600), planned);
       if (!plan) throw new Error("The brain didn't return a usable episode plan.");
       repo.update(id, { title: plan.title });
+      casting.castCallers(plan.callers);
 
       // 2. Write each part.
       type Part = { label: string; lines: Line[]; callerIndex: number };
@@ -225,19 +300,12 @@ export class EpisodeProducer {
       // 4. Fill the slot with music between segments.
       const talkSeconds = talk.reduce((n, t) => n + t.seconds, 0);
       const targetSeconds = show.durationMinutes * 60;
-      const gaps = Math.max(1, talk.length - 1);
-      const songs = !show.musicBreaks
-        ? 0
-        : show.songsPerBreak !== null
-          ? show.songsPerBreak * gaps
-          : Math.max(0, Math.round((targetSeconds - talkSeconds) / this.deps.avgSongSeconds()));
+      const after = musicPlan(show, talk.map((t) => t.seconds), this.deps.avgSongSeconds());
+      const songs = after.reduce((n, x) => n + x, 0);
       const items: ManifestItem[] = [];
       for (const [i, t] of talk.entries()) {
         items.push(t);
-        if (i < talk.length - 1) {
-          const n = Math.floor(songs / gaps) + (i < songs % gaps ? 1 : 0);
-          for (let k = 0; k < n; k++) items.push({ kind: "music" });
-        }
+        for (let k = 0; k < after[i]!; k++) items.push({ kind: "music" });
       }
       const manifest: Manifest = { showId: show.id, showTitle: show.title, title: plan.title, language: pack.code, talkSeconds, targetSeconds, items };
       repo.update(id, { status: "ready", progress: null, manifest });
@@ -256,12 +324,14 @@ export class EpisodeProducer {
     if (show.format === "call-in") {
       const callers = (Array.isArray(r.callers) ? r.callers : [])
         .map((c) => {
-          const o = c as { name?: unknown; age?: unknown; situation?: unknown };
+          const o = c as { name?: unknown; age?: unknown; situation?: unknown; gender?: unknown };
+          const g = String(o.gender ?? "").toLowerCase();
           const age = Number(o.age);
           return {
             name: sanitizeScript(String(o.name ?? ""), 3),
             age: Number.isFinite(age) && age > 0 && age < 110 ? Math.round(age) : null,
             situation: sanitizeScript(String(o.situation ?? ""), 80),
+            gender: g === "female" || g === "male" ? (g as "female" | "male") : null,
           };
         })
         .filter((c) => c.name && c.situation)

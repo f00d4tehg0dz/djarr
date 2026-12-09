@@ -190,7 +190,10 @@ class KokoroEngine:
 # A few seconds of ordinary speech for Chatterbox to copy a voice from. Only
 # used when the reference is made with Kokoro, in the languages Kokoro speaks.
 REFERENCE_LINES = {
-    "en": "Hey, good to have you with us. Here's a song I've had on repeat all week, and I think you're going to love it just as much as I do.",
+    # About 15 seconds with questions, an exclamation and an aside: Chatterbox copies
+    # the rhythm as well as the voice, so a flat clip makes a flat copy.
+    "en": "Oh, hey! Good to have you with us tonight. So, quick question... have you ever had a song stuck in your head for a whole week? "
+    "Yeah. That's me right now. Honestly, it's a little embarrassing. Anyway, here it is, and I think you're going to love it.",
     "es": "Hola, qué bueno tenerte por aquí. Te dejo una canción que llevo toda la semana escuchando, y creo que te va a encantar tanto como a mí.",
     "fr": "Salut, ça fait plaisir de vous avoir avec nous. Voici une chanson que j'écoute en boucle toute la semaine, et je pense qu'elle va vous plaire autant qu'à moi.",
     "pt": "Oi, que bom ter você com a gente. Aqui vai uma música que eu ouvi a semana inteira, e acho que você vai gostar tanto quanto eu.",
@@ -199,6 +202,9 @@ REFERENCE_LINES = {
     "hi": "नमस्ते, आपका साथ पाकर अच्छा लगा। यह गाना मैं पूरे हफ्ते सुन रहा हूँ, और मुझे लगता है आपको भी बहुत पसंद आएगा।",
     "zh": "你好，很高兴你能来。这首歌我听了一整个星期，我想你也会和我一样喜欢它。",
 }
+
+
+BUILTIN_VOICE = "chatterbox-own"
 
 
 class ChatterboxEngine:
@@ -241,7 +247,7 @@ class ChatterboxEngine:
             return own.read_bytes()
         base = lang.lower().split("-")[0]
         ref_lang = base if base in REFERENCE_LINES and self.kokoro.supports(base) else "en"
-        made = refs / f"kokoro-{voice}-{ref_lang}.wav"
+        made = refs / f"kokoro-v2-{voice}-{ref_lang}.wav"
         with self._lock:
             if not made.exists():
                 audio = self.kokoro.synthesize(
@@ -256,7 +262,8 @@ class ChatterboxEngine:
     def synthesize(self, req: SpeechRequest) -> bytes:
         if self.url:
             try:
-                ref = self.reference(req.voice, req.lang)
+                # Chatterbox's own voice is a real recording that ships with the model: no clip needed.
+                ref = None if req.voice == BUILTIN_VOICE else self.reference(req.voice, req.lang)
                 resp = httpx.post(
                     f"{self.url}/synthesize",
                     json={
@@ -264,7 +271,7 @@ class ChatterboxEngine:
                         "lang": req.lang,
                         "speed": req.speed,
                         "delivery": req.delivery,
-                        "reference": base64.b64encode(ref).decode(),
+                        "reference": base64.b64encode(ref).decode() if ref else None,
                     },
                     timeout=600,
                 )
@@ -279,7 +286,7 @@ class ChatterboxEngine:
             raise RuntimeError(f"chatterbox isn't reachable and kokoro does not speak {req.lang}")
         # A clip of your own is no use to Kokoro; it reads with its default voice instead.
         voice = req.voice
-        if (MODELS_DIR / "refs" / f"{voice}.wav").exists():
+        if voice == BUILTIN_VOICE or (MODELS_DIR / "refs" / f"{voice}.wav").exists():
             voice = os.environ.get("CHATTERBOX_FALLBACK_VOICE", "af_heart")
         return self.kokoro.synthesize(SpeechRequest(text=strip_tags(req.text), voice=voice, lang=req.lang, speed=req.speed))
 
@@ -353,12 +360,13 @@ def list_voices() -> dict:
             except (wave.Error, EOFError):
                 continue
             refs.append({"id": f.stem, "name": f.stem.replace("-", " ").replace("_", " ").title(), "seconds": seconds, "kind": "clip"})
-    return {"kokoro": [kokoro_voice_info(v) for v in KOKORO_VOICES], "clips": refs}
+    builtin = {"id": BUILTIN_VOICE, "name": "Chatterbox's own voice", "kind": "builtin"}
+    return {"kokoro": [kokoro_voice_info(v) for v in KOKORO_VOICES], "clips": refs, "builtin": [builtin]}
 
 
 def save_clip(name: str, audio: bytes) -> dict:
     """Keep a reference clip for Chatterbox: mono 16-bit WAV, at most 20 seconds."""
-    if not REF_NAME.match(name) or name.startswith("kokoro-"):
+    if not REF_NAME.match(name) or name.startswith("kokoro-") or name == BUILTIN_VOICE:
         raise ValueError("Use a short name: lowercase letters, numbers, - and _.")
     try:
         with wave.open(io.BytesIO(audio)) as w:

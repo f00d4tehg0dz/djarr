@@ -109,7 +109,10 @@ if env("TALK_ENABLED", "true") == "true" then
   talk_queue = request.queue(id="talk")
   talk_safety = playlist(id="talk_safety", mode="randomize", reload_mode="watch", music_dir)
   talk_safety = metadata.map(fun (_) -> [("djarr_kind", "safety")], talk_safety)
-  talk_main = fallback(id="talk_main", track_sensitive=true, [talk_queue, talk_safety])
+  # Not track-sensitive: the moment the next segment is queued it takes over
+  # from filler music. (Track-sensitive, a cut-in left a random library song
+  # running underneath that then played out in full after the first segment.)
+  talk_main = fallback(id="talk_main", track_sensitive=false, [talk_queue, talk_safety])
   # "Air now" and the start of a scheduled show cut in straight away through
   # this queue instead of waiting for the current song to end.
   talk_now = request.queue(id="talk_now")
