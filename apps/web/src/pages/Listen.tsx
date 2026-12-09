@@ -300,7 +300,11 @@ export function Listen() {
           <div className="hero-text">
             <div className="label">{extra ? extra.name : t.onAir}{playing && <Bars />}</div>
             {channel === "talk" ? (
-              <div className="title small">{station.talk.enabled && station.talk.name}</div>
+              <>
+                {/* The show on air and its cast; between segments, the song that's playing. */}
+                <div className={now?.show ? "title" : "title small"}>{now?.show ?? (station.talk.enabled && station.talk.name)}</div>
+                {now && <div className="artist">{now.kind === "talk" ? now.artist : now.artist ? `♪ ${now.title} · ${now.artist}` : `♪ ${now.title}`}</div>}
+              </>
             ) : (
               <>
                 <div className="title">{now?.title ?? (slot ? t.nothingYet : "…")}</div>
@@ -601,7 +605,7 @@ function RequestBox({ t }: { t: ReturnType<typeof strings> }) {
 
 function TalkPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; live: OnAir | null; onLive: (o: OnAir | null) => void }) {
   const [episode, setEpisode] = useState<{ title: string; show: string } | null>(null);
-  const [upcoming, setUpcoming] = useState<{ show: string; host: string; guest: string | null; start: string }[]>([]);
+  const [upcoming, setUpcoming] = useState<{ show: string; host: string; guest: string | null; start: string; end: string }[]>([]);
   useEffect(() => {
     const load = () =>
       void api.talkNow().then((r) => {
@@ -609,7 +613,7 @@ function TalkPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean;
         setEpisode(r.episode);
       }).catch(() => undefined);
     load();
-    void api.talkSchedule().then((r) => setUpcoming(r.upcoming.slice(0, 6))).catch(() => undefined);
+    void api.talkSchedule().then((r) => setUpcoming(r.upcoming.filter((u) => Date.parse(u.end) > Date.now()).slice(0, 6))).catch(() => undefined);
     const timer = setInterval(load, 15_000);
     return () => clearInterval(timer);
   }, [onLive]);
@@ -627,7 +631,7 @@ function TalkPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean;
           <div className="label">{t.upNext}</div>
           <ol className="history">
             {upcoming.map((u, i) => (
-              <li key={i}>{fmt.format(new Date(u.start))} · {u.show} <span className="muted">({[u.host, u.guest].filter(Boolean).join(" & ")})</span></li>
+              <li key={i}>{Date.parse(u.start) <= Date.now() ? t.onAir : fmt.format(new Date(u.start))} · {u.show} <span className="muted">({[u.host, u.guest].filter(Boolean).join(" & ")})</span></li>
             ))}
           </ol>
         </section>

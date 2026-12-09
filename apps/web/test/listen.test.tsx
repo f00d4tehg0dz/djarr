@@ -151,7 +151,7 @@ describe("listener player", () => {
       { talk: { enabled: true, name: "Test FM Talk", streamUrl: "http://radio.test/stream/talk" } },
       {
         "GET /api/talk/now-playing": { onAir: onAir("Talk It Out: Mixed Signals", { kind: "talk", script: "Call: Sam", show: "Talk It Out" }), episode: { title: "Mixed Signals", show: "Talk It Out" } },
-        "GET /api/talk/schedule": { timezone: "UTC", upcoming: [{ show: "Talk It Out", host: "Remy", guest: "June", premise: "", start: "2026-12-07T22:00:00Z", end: "2026-12-07T23:30:00Z" }] },
+        "GET /api/talk/schedule": { timezone: "UTC", upcoming: [{ show: "Talk It Out", host: "Remy", guest: "June", premise: "", start: new Date(Date.now() + 3_600_000).toISOString(), end: new Date(Date.now() + 9_000_000).toISOString() }] },
       },
     );
     render(<Listen />);

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EpisodeSummary, ShowPreset, ShowTemplate, TalkCharacter } from "../api";
 import type { SectionProps } from "./sections";
-import { Area, Check, ListField, Num, Select, Text } from "./fields";
+import { Area, Check, DayPicker, ListField, Num, Select, Text } from "./fields";
 import { VoicePick, type VoiceLibraryList } from "./voices";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const lengthLabel = (m: number) => (m < 60 || m === 90 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`);
 
 function CharacterFields({ label, c, onChange, voicePick }: { label: string; c: TalkCharacter; onChange: (c: TalkCharacter) => void; voicePick: PickProps }) {
   return (
@@ -37,7 +39,7 @@ export function withVoices(p: ShowPreset, engine: string, language: string): Sho
 }
 
 /** The talk channel: shows, the weekly schedule, and episodes. */
-export function TalkSection({ s, set, put, admin }: SectionProps) {
+export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
   const talk = s.talk;
   const [episodes, setEpisodes] = useState<{ producing: boolean; airing: { episodeId: string } | null; items: EpisodeSummary[] } | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -48,6 +50,7 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
   const [gallery, setGallery] = useState(false);
   const [pasting, setPasting] = useState<string | null>(null);
   const [showMsg, setShowMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<{ title: string; transcript: { label: string; lines: { name: string; text: string }[] }[] } | null>(null);
 
   const load = useCallback(() => void admin.talkEpisodes().then(setEpisodes).catch(() => undefined), [admin]);
@@ -66,7 +69,9 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
     let id = base;
     for (let n = 2; talk.shows.some((x) => x.id === id); n++) id = `${base}-${n}`;
     setTalk({ shows: [...talk.shows, { ...show, id }] });
-    setShowMsg({ ok: true, text: `Added “${show.title}” above. Save changes, then make an episode.` });
+    setEditing(id);
+    setGallery(false);
+    setShowMsg({ ok: true, text: `Added “${show.title}”. Give it a time slot below, or make an episode now.` });
   };
   const importShow = (text: string) => {
     try {
@@ -108,14 +113,89 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
         Episodes are written by your brain and voiced on this machine ahead of time, then aired on schedule with music between
         segments. Every character and caller is invented, and shows say on air that they are entertainment.
       </p>
-      <div className="grid2">
-        <Num label="Start making an episode this many hours ahead" min={1} max={72} value={talk.produceAheadHours} onChange={(produceAheadHours) => set("talk", { produceAheadHours })} />
-        <Num label="Episodes to keep" min={1} max={200} value={talk.keepEpisodes} onChange={(keepEpisodes) => set("talk", { keepEpisodes })} />
-      </div>
       <Check label="Replay recent episodes between shows (otherwise music)" value={talk.reruns} onChange={(reruns) => set("talk", { reruns })} />
+      <details className="more">
+        <summary>More settings</summary>
+        <div className="grid2">
+          <Num label="Start making an episode this many hours ahead" min={1} max={72} value={talk.produceAheadHours} onChange={(produceAheadHours) => set("talk", { produceAheadHours })} />
+          <Num label="Episodes to keep" min={1} max={200} value={talk.keepEpisodes} onChange={(keepEpisodes) => set("talk", { keepEpisodes })} />
+        </div>
+      </details>
 
-      <h2 style={{ marginTop: "1.2rem" }}>Shows</h2>
-      {talk.shows.map((show, i) => (
+      <h2>Episodes</h2>
+      {message && <div className={`status ${message.ok ? "ok" : "bad"}`}>{message.text}</div>}
+      {!episodes?.items.length && <p className="muted">No episodes yet. Press Make one and air it on any show below.</p>}
+      {episodes?.items.map((e) => (
+        <div className="card" key={e.id}>
+          <div className="row">
+            <div style={{ flex: "1 1 14rem" }}>
+              <strong>{talk.shows.find((x) => x.id === e.showId)?.title ?? e.showId}{e.title ? `: ${e.title}` : ""}</strong>
+              <div className="muted" style={{ fontSize: ".85rem" }}>
+                {e.status === "ready"
+                  ? `${e.talkMinutes} min talk, ${e.songs} songs · aired ${e.airings}×${episodes.airing?.episodeId === e.id ? " · on air now" : ""}`
+                  : e.status === "failed"
+                    ? `Failed: ${e.error}`
+                    : e.progress ?? e.status}
+              </div>
+            </div>
+            {e.status === "ready" && (
+              <>
+                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It cuts in on the talk channel now.")}>Air now</button>
+                <button style={{ flex: "0 0 auto" }} onClick={() => void admin.talkEpisode(e.id).then(setTranscript)}>Script</button>
+              </>
+            )}
+            {(e.status === "ready" || e.status === "failed") && (
+              <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.deleteEpisode(e.id), "Deleted.")}>Delete</button>
+            )}
+          </div>
+        </div>
+      ))}
+      {transcript && (
+        <div className="card">
+          <div className="row">
+            <h2 style={{ flex: "1 1 auto", margin: 0 }}>{transcript.title}</h2>
+            <button style={{ flex: "0 0 auto" }} onClick={() => setTranscript(null)}>Close</button>
+          </div>
+          {transcript.transcript.map((part, i) => (
+            <div key={i} style={{ marginTop: ".8rem" }}>
+              <div className="label">{part.label}</div>
+              {part.lines.map((l, j) => (
+                <p key={j} style={{ margin: ".3rem 0" }}><strong>{l.name}:</strong> {l.text}</p>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <h2>Shows</h2>
+      {talk.shows.length === 0 && <p className="muted">No shows yet. Start with a template: they come with a cast and voices.</p>}
+      {talk.shows.map((show, i) => {
+        const voiceName = (c: TalkCharacter | null) => (c?.voice ? library?.kokoro.find((x) => x.id === c.voice)?.name ?? [...(library?.clips ?? []), ...(library?.builtin ?? [])].find((x) => x.id === c.voice)?.name ?? c.voice : null);
+        const slots = talk.schedule.filter((x) => x.showId === show.id);
+        const make = (air: boolean) =>
+          void run(async () => {
+            await saveFirst?.();
+            await admin.produce(show.id, air);
+          }, air ? `Making “${show.title}”. It goes on air by itself when it's ready.` : `Making “${show.title}”. It shows up under Episodes.`);
+        if (editing !== show.id)
+          return (
+            <div className="card summary-card" key={show.id}>
+              <div className="summary-text">
+                <strong>{show.title || "Untitled show"}</strong>
+                <span className="muted">
+                  {show.format === "call-in" ? "Call-in" : "Conversation"} · {lengthLabel(show.durationMinutes)} · {show.host.name}
+                  {voiceName(show.host) ? ` (${voiceName(show.host)})` : ""}
+                  {show.guest ? ` & ${show.guest.name}${voiceName(show.guest) ? ` (${voiceName(show.guest)})` : ""}` : ""}
+                </span>
+                <span className="muted" style={{ display: "block" }}>
+                  {slots.length ? slots.map((x) => `${x.days.map((d) => DAYS[d]).join(", ") || "No days"} at ${x.start}`).join(" · ") : "Not on the schedule yet"}
+                </span>
+              </div>
+              <button className="small" onClick={() => setEditing(show.id)}>Edit</button>
+              <button className="small primary" onClick={() => make(true)}>Make one and air it</button>
+            </div>
+          );
+        return (
         <div className="card" key={show.id}>
           <div className="grid2">
             <Text label="Title" value={show.title} onChange={(title) => updateShow(i, { title })} />
@@ -134,7 +214,7 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
               onChange={(v) => updateShow(i, { durationMinutes: Number(v) })}
               options={[...new Set([15, 30, 45, 60, 90, 120, 180, show.durationMinutes])]
                 .sort((a, b) => a - b)
-                .map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`.replace("1.5 hours", "90 minutes") }))}
+                .map((m) => ({ value: String(m), label: lengthLabel(m) }))}
               hint="Every episode fills this whole slot on the schedule."
             />
             <Num
@@ -167,10 +247,13 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
           />
           <Check label="Say on air that it's entertainment and the cast is fictional (recommended)" value={show.disclaimer} onChange={(disclaimer) => updateShow(i, { disclaimer })} />
           <div className="row">
-            <button style={{ flex: "0 0 auto" }} className="primary" onClick={() => void run(() => admin.produce(show.id, true), "Making an episode. It goes on air by itself when it's ready.")}>
+            <button style={{ flex: "0 0 auto" }} className="primary" onClick={() => setEditing(null)}>
+              Done
+            </button>
+            <button style={{ flex: "0 0 auto" }} onClick={() => make(true)}>
               Make one and air it
             </button>
-            <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.produce(show.id), "Making an episode. Save first if you changed the show.")}>
+            <button style={{ flex: "0 0 auto" }} onClick={() => make(false)}>
               Make an episode
             </button>
             <button
@@ -184,7 +267,8 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
       <div className="row" style={{ margin: ".8rem 0 1.4rem" }}>
         <button style={{ flex: "0 0 auto" }} className={gallery ? "" : "primary"} onClick={() => setGallery(!gallery)}>
           {gallery ? "Hide templates" : "Add a show from a template"}
@@ -247,21 +331,10 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
             <Select label="Show" value={slot.showId} onChange={(showId) => setTalk({ schedule: talk.schedule.map((x, j) => (j === i ? { ...x, showId } : x)) })} options={talk.shows.map((x) => ({ value: x.id, label: x.title }))} />
             <Text label="Starts" type="time" value={slot.start} onChange={(start) => setTalk({ schedule: talk.schedule.map((x, j) => (j === i ? { ...x, start } : x)) })} />
           </div>
-          <div className="row" style={{ marginBottom: ".8rem" }}>
-            {DAYS.map((d, n) => (
-              <label key={d} className="check" style={{ flex: "0 0 auto", marginBottom: 0 }}>
-                <input
-                  type="checkbox"
-                  checked={slot.days.includes(n)}
-                  onChange={(e) =>
-                    setTalk({ schedule: talk.schedule.map((x, j) => (j === i ? { ...x, days: e.target.checked ? [...x.days, n].sort() : x.days.filter((y) => y !== n) } : x)) })
-                  }
-                />
-                {d}
-              </label>
-            ))}
+          <div className="slot-foot">
+            <DayPicker value={slot.days} onChange={(days) => setTalk({ schedule: talk.schedule.map((x, j) => (j === i ? { ...x, days } : x)) })} />
+            <button className="small" onClick={() => setTalk({ schedule: talk.schedule.filter((_, j) => j !== i) })}>Remove</button>
           </div>
-          <button onClick={() => setTalk({ schedule: talk.schedule.filter((_, j) => j !== i) })}>Remove</button>
         </div>
       ))}
       <div className="row" style={{ margin: ".8rem 0 1.4rem" }}>
@@ -270,50 +343,6 @@ export function TalkSection({ s, set, put, admin }: SectionProps) {
         </button>
       </div>
 
-      <h2>Episodes</h2>
-      {message && <div className={`status ${message.ok ? "ok" : "bad"}`}>{message.text}</div>}
-      {!episodes?.items.length && <p className="muted">No episodes yet.</p>}
-      {episodes?.items.map((e) => (
-        <div className="card" key={e.id}>
-          <div className="row">
-            <div style={{ flex: "1 1 14rem" }}>
-              <strong>{talk.shows.find((x) => x.id === e.showId)?.title ?? e.showId}: {e.title}</strong>
-              <div className="muted" style={{ fontSize: ".85rem" }}>
-                {e.status === "ready"
-                  ? `${e.talkMinutes} min talk, ${e.songs} songs · aired ${e.airings}×${episodes.airing?.episodeId === e.id ? " · on air now" : ""}`
-                  : e.status === "failed"
-                    ? `Failed: ${e.error}`
-                    : e.progress ?? e.status}
-              </div>
-            </div>
-            {e.status === "ready" && (
-              <>
-                <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.airEpisode(e.id), "It cuts in on the talk channel now.")}>Air now</button>
-                <button style={{ flex: "0 0 auto" }} onClick={() => void admin.talkEpisode(e.id).then(setTranscript)}>Script</button>
-              </>
-            )}
-            {(e.status === "ready" || e.status === "failed") && (
-              <button style={{ flex: "0 0 auto" }} onClick={() => void run(() => admin.deleteEpisode(e.id), "Deleted.")}>Delete</button>
-            )}
-          </div>
-        </div>
-      ))}
-      {transcript && (
-        <div className="card">
-          <div className="row">
-            <h2 style={{ flex: "1 1 auto", margin: 0 }}>{transcript.title}</h2>
-            <button style={{ flex: "0 0 auto" }} onClick={() => setTranscript(null)}>Close</button>
-          </div>
-          {transcript.transcript.map((part, i) => (
-            <div key={i} style={{ marginTop: ".8rem" }}>
-              <div className="label">{part.label}</div>
-              {part.lines.map((l, j) => (
-                <p key={j} style={{ margin: ".3rem 0" }}><strong>{l.name}:</strong> {l.text}</p>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
 }

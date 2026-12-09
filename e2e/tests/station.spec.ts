@@ -74,6 +74,7 @@ test("a listener request is understood and queued", async ({ page }) => {
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.locator(".status").last()).not.toHaveText(/Sending|looking/i, { timeout: 40_000 });
   await signIn(page);
+  await page.getByRole("button", { name: "Requests" }).click();
   await expect(page.getByText(/“Summer Rain” from Robin/)).toBeVisible();
 });
 

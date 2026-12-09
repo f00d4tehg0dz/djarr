@@ -36,7 +36,8 @@ describe("admin console", () => {
     await userEvent.clear(screen.getByPlaceholderText("ADMIN_PASSWORD"));
     await signIn();
     expect(await screen.findByRole("heading", { name: "djarr radio" })).toBeInTheDocument();
-    expect(screen.getByText(/“more jazz” from Ana/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Requests" }));
+    expect(await screen.findByText(/“more jazz” from Ana/)).toBeInTheDocument();
     expect(sessionStorage.getItem("djarr_admin")).toBe("pw");
   });
 
@@ -68,7 +69,7 @@ describe("admin console", () => {
     render(<Admin />);
     const save = await screen.findByRole("button", { name: "Save changes" });
     expect(save).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "DJ" }));
+    await userEvent.click(screen.getByRole("button", { name: "DJs" }));
     const name = screen.getByLabelText("DJ name");
     await userEvent.clear(name);
     await userEvent.type(name, "Remy");
@@ -76,6 +77,64 @@ describe("admin console", () => {
     expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
     expect(c.saved().dj.name).toBe("Remy");
     expect(save).toBeDisabled();
+  });
+
+  it("keeps unsaved changes in a save bar, and can throw them away", async () => {
+    browserStubs();
+    const c = controller();
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "DJs" }));
+    const name = screen.getByLabelText("DJ name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Remy");
+    expect(screen.getByText("You have unsaved changes.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByLabelText("DJ name")).toHaveValue("Nova");
+    expect(screen.queryByText("You have unsaved changes.")).not.toBeInTheDocument();
+    expect(c.calls.some((x) => x.method === "PUT")).toBe(false);
+  });
+
+  it("saves a changed show before making an episode of it", async () => {
+    browserStubs();
+    const c = controller(settings({ talk: { enabled: true } }), {
+      "GET /api/admin/talk/episodes": { producing: false, airing: null, items: [] },
+      "POST /api/admin/talk/produce": { id: "e9" },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Talk shows" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    const title = screen.getByLabelText("Title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Night Lines");
+    await userEvent.click(screen.getByRole("button", { name: "Make one and air it" }));
+    await waitFor(() => expect(c.calls.some((x) => x.path === "/api/admin/talk/produce")).toBe(true));
+    const put = c.calls.findIndex((x) => x.method === "PUT");
+    const produce = c.calls.findIndex((x) => x.path === "/api/admin/talk/produce");
+    expect(put).toBeGreaterThanOrEqual(0);
+    expect(put).toBeLessThan(produce);
+    expect(c.saved().talk.shows[0]!.title).toBe("Night Lines");
+  });
+
+  it("sums up the system check on one line and links to the page that fixes it", async () => {
+    browserStubs();
+    controller(settings(), {
+      "GET /api/admin/checks": {
+        items: [
+          { id: "brain", name: "Brain", level: "bad", detail: "Can't reach Ollama.", fix: "Check the URL under Brain." },
+          { id: "voice", name: "Voice", level: "ok", detail: "The voice service is up." },
+        ],
+      },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    expect(await screen.findByText("1 thing to look at")).toBeInTheDocument();
+    expect(screen.queryByText("Can't reach Ollama.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText("Can't reach Ollama.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Open Brain" }));
+    expect(await screen.findByRole("heading", { name: "Brain" })).toBeInTheDocument();
   });
 
   it("tests the brain and reports the reply", async () => {
@@ -160,7 +219,7 @@ describe("admin console", () => {
     });
     sessionStorage.setItem("djarr_admin", "pw");
     render(<Admin />);
-    await userEvent.click(await screen.findByRole("button", { name: "Talk channel" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Talk shows" }));
     expect(await screen.findByText(/38 min talk, 14 songs · aired 2×/)).toBeInTheDocument();
     expect(screen.getByText(/Failed: The brain didn't return/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Script" }));
@@ -267,7 +326,7 @@ describe("hits", () => {
     });
     sessionStorage.setItem("djarr_admin", "pw");
     render(<Admin />);
-    await userEvent.click(await screen.findByRole("button", { name: "Talk channel" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Talk shows" }));
     await userEvent.click(screen.getByRole("button", { name: "Add a show from a template" }));
     expect(await screen.findByText("Voices: Fenrir & Sky")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add" }));

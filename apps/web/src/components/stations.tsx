@@ -58,7 +58,7 @@ export function StationsSection({ s, set, put, admin }: SectionProps) {
             <small className="muted">None picked means any year.</small>
           </div>
           <Preview admin={admin} st={st} />
-          <div className="row">
+          <div className="grid2">
             <Select
               label="Hits"
               value={st.hitsShare === null ? "" : String(st.hitsShare)}
@@ -71,12 +71,17 @@ export function StationsSection({ s, set, put, admin }: SectionProps) {
                 { value: "0", label: "Whole library, evenly" },
               ]}
             />
-            <Check label="On air" value={st.enabled} onChange={(enabled) => update(st.slot, { enabled })} />
-            <button type="button" style={{ flex: "0 0 auto" }} onClick={() => put("stations", stations.filter((x) => x.slot !== st.slot))}>
+            <div className="field">
+              <span>&nbsp;</span>
+              <Check label="On air" value={st.enabled} onChange={(enabled) => update(st.slot, { enabled })} />
+            </div>
+          </div>
+          <div className="row">
+            <small className="muted" style={{ flex: "1 1 auto" }}>Stream: /stream/station-{st.slot}</small>
+            <button type="button" className="small" onClick={() => put("stations", stations.filter((x) => x.slot !== st.slot))}>
               Remove {st.name || "station"}
             </button>
           </div>
-          <small className="muted">Stream: /stream/station-{st.slot}</small>
         </div>
       ))}
 
