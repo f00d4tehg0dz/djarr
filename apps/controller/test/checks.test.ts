@@ -10,14 +10,14 @@ afterEach(async () => {
   while (servers.length) await servers.pop()!.close();
 });
 
-async function station(models: string[], voiceUp = true, chatterboxUp?: boolean) {
+async function station(models: string[], voiceUp = true, chatterboxUp?: boolean, device?: string) {
   const dir = mkdtempSync(join(tmpdir(), "djarr-checks-"));
   const fetchImpl = (async (url: string) => {
     const u = new URL(String(url));
     if (u.pathname === "/api/tags") return Response.json({ models: models.map((name) => ({ name })) });
     if (u.pathname === "/health" && u.port === "8020" && !voiceUp) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     if (u.pathname === "/health") return Response.json({ ok: true });
-    if (u.pathname === "/engines") return Response.json({ kokoro: { available: true }, chatterbox: { available: true, reachable: chatterboxUp } });
+    if (u.pathname === "/engines") return Response.json({ kokoro: { available: true }, chatterbox: { available: true, reachable: chatterboxUp, device } });
     if (u.pathname === "/status-json.xsl") return Response.json({ icestats: { source: { listenurl: "http://localhost:8000/radio" } } });
     return Response.json({ length: 0 });
   }) as typeof fetch;
@@ -67,5 +67,14 @@ describe("system check", () => {
     const on = await station(["qwen3:4b"], true, true);
     on.app.settings.update({ personas: [{ id: "max", name: "Max", voiceEngine: "chatterbox" }] });
     expect((await get(on.server)).find((i) => i.id === "chatterbox")!.level).toBe("ok");
+  });
+
+  it("says whether Chatterbox is on the GPU or the CPU", async () => {
+    const cpu = await station(["qwen3:4b"], true, true, "cpu");
+    cpu.app.settings.update({ voice: { engine: "chatterbox" } });
+    expect((await get(cpu.server)).find((i) => i.id === "chatterbox")).toMatchObject({ detail: expect.stringContaining("CPU"), fix: expect.stringContaining("xpu") });
+    const arc = await station(["qwen3:4b"], true, true, "xpu");
+    arc.app.settings.update({ voice: { engine: "chatterbox" } });
+    expect((await get(arc.server)).find((i) => i.id === "chatterbox")!.detail).toContain("Intel Arc GPU");
   });
 });

@@ -31,6 +31,21 @@ describe("scripts written for chatterbox", () => {
     expect(sanitizeScript(raw, 50, { keepTags: true })).toBe("Okay so... [laugh] that was great — [sigh] right? [laugh]");
   });
 
+  it("keeps [pause] cues for Chatterbox, trims extras and ones at the edges", () => {
+    const raw = "[pause] Well. [pause] Here's the thing [Long Pause] it's fine. [pause] Okay. [pause] Yes. [pause] No. [pause]";
+    expect(sanitizeScript(raw, 50)).toBe("Well. Here's the thing it's fine. Okay. Yes. No.");
+    expect(sanitizeScript(raw, 50, { keepPauses: true })).toBe("Well. [pause] Here's the thing [long pause] it's fine. Okay. Yes. No.");
+    expect(sanitizeScript("Ha [laugh] wait [pause] what?", 50, { keepTags: true, keepPauses: true })).toBe("Ha [laugh] wait [pause] what?");
+    expect(sanitizeScript("Ha [laugh] wait [pause] what?", 50, { keepPauses: true })).toBe("Ha wait [pause] what?");
+  });
+
+  it("tells the brain how Chatterbox really reads punctuation and pauses", () => {
+    const lines = styleLines({ natural: true, tags: false }).join("\n");
+    expect(lines).toContain("[pause]");
+    expect(lines).toContain("[long pause]");
+    expect(lines).toMatch(/ellipses and long dashes are only read as a comma/);
+  });
+
   it("puts the style into the DJ and talk prompts", () => {
     const pack = languagePack("en");
     const brief = { station: "Test FM", tagline: "", djName: "Nova", style: "warm", maxWords: 40, speech: { natural: true, tags: true } } as Brief;

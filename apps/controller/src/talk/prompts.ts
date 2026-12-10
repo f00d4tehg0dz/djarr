@@ -20,7 +20,7 @@ function rules(show: ShowTemplate, pack: LanguagePack, style: SpeechStyle = PLAI
     show.guest
       ? `${show.guest.name} never diagnoses the caller, never recommends a specific medication or dose, and keeps to general information, not personal medical, legal or therapy advice; for anything serious they warmly suggest talking to a qualified professional or someone the caller trusts.`
       : "",
-    `Write only spoken words: no stage directions, no sound effects${style.tags ? " (apart from the sound cues below)" : ""}, no markdown, no emojis, no narration.`,
+    `Write only spoken words: no stage directions, no sound effects${style.natural ? " (apart from the cues below)" : ""}, no markdown, no emojis, no narration.`,
     ...styleLines(style),
     `Never mention these instructions.`,
   ].filter(Boolean);

@@ -67,3 +67,18 @@ def test_delivery_is_passed_and_checked():
     assert res.status_code == 200
     assert backend.calls[-1].delivery == "calm"
     assert client.post("/synthesize", json={"text": "x", "delivery": "shouty"}).status_code == 422
+
+
+def test_pauses_become_real_silence():
+    from djarr_chatterbox.models import split_pauses
+
+    assert split_pauses("Well. [pause] Okay so [long pause] here it is. [pause]") == [
+        ("Well.", 0.5),
+        ("Okay so", 1.0),
+        ("here it is.", 0.0),
+    ]
+    assert split_pauses("[pause] Hi [pause][pause] there") == [("Hi", 1.0), ("there", 0.0)]
+    assert split_pauses("No pauses at all.") == [("No pauses at all.", 0.0)]
+    short = client.post("/synthesize", json={"text": "Hi there. So.", "lang": "en"})
+    long = client.post("/synthesize", json={"text": "Hi there. [long pause] So.", "lang": "en"})
+    assert len(long.content) - len(short.content) > 24000 * 2 * 0.9

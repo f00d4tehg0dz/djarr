@@ -145,12 +145,12 @@ function asRole(speaker: unknown, show: ShowTemplate): Line["role"] {
 }
 
 /** Turn a brain reply into clean lines; null if it isn't usable. */
-export function toLines(reply: unknown, show: ShowTemplate, caller: Caller | null, minLines = 3, keepTags = false): Line[] | null {
+export function toLines(reply: unknown, show: ShowTemplate, caller: Caller | null, minLines = 3, keepTags = false, keepPauses = false): Line[] | null {
   const raw = (reply as { lines?: unknown })?.lines;
   if (!Array.isArray(raw)) return null;
   const lines: Line[] = [];
   for (const item of raw) {
-    const text = sanitizeScript(String((item as { text?: unknown })?.text ?? ""), 120, { keepTags });
+    const text = sanitizeScript(String((item as { text?: unknown })?.text ?? ""), 120, { keepTags, keepPauses });
     if (!text) continue;
     let role = asRole((item as { speaker?: unknown })?.speaker, show);
     if (role === "caller" && !caller) role = "host";
@@ -245,7 +245,7 @@ export class EpisodeProducer {
       type Part = { label: string; lines: Line[]; callerIndex: number };
       const parts: Part[] = [];
       const localTime = spokenTime(this.deps.now?.() ?? new Date(), s.station.timezone, pack);
-      const intro = toLines(await this.ask(brain, introPrompt(show, pack, plan.title, localTime, style), 1200), show, null, 3, style.tags);
+      const intro = toLines(await this.ask(brain, introPrompt(show, pack, plan.title, localTime, style), 1200), show, null, 3, style.tags, style.natural);
       if (!intro) throw new Error("The brain didn't return a usable opening.");
       if (show.disclaimer) intro.splice(1, 0, { role: "host", name: show.host.name, text: fill(pack.phrases.talkDisclaimer, { show: show.title }) });
       parts.push({ label: "Opening", lines: intro, callerIndex: 0 });
@@ -256,7 +256,7 @@ export class EpisodeProducer {
         const caller = typeof seg === "string" ? null : seg;
         const prompt = caller ? callPrompt(show, pack, caller, i + 1, segments.length, style) : topicPrompt(show, pack, seg as string, i + 1, segments.length, style);
         try {
-          const lines = toLines(await this.ask(brain, prompt, 3000), show, caller, 6, style.tags);
+          const lines = toLines(await this.ask(brain, prompt, 3000), show, caller, 6, style.tags, style.natural);
           if (lines) parts.push({ label: caller ? `Call: ${caller.name}` : String(seg), lines, callerIndex: i });
           else log.warn(`Talk: skipped ${caller ? `call from ${caller.name}` : `segment "${seg}"`}; the script was unusable.`);
         } catch (err) {
@@ -266,7 +266,7 @@ export class EpisodeProducer {
       if (parts.length < 2) throw new Error("None of the segments could be written.");
 
       const names = plan.callers.map((c) => c.name);
-      const outro = toLines(await this.ask(brain, outroPrompt(show, pack, names, style), 1000), show, null, 3, style.tags) ?? [];
+      const outro = toLines(await this.ask(brain, outroPrompt(show, pack, names, style), 1000), show, null, 3, style.tags, style.natural) ?? [];
       if (show.disclaimer) outro.push({ role: "host", name: show.host.name, text: fill(pack.phrases.talkDisclaimer, { show: show.title }) });
       if (outro.length) parts.push({ label: "Close", lines: outro, callerIndex: 0 });
 

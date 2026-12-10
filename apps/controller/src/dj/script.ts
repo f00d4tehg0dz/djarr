@@ -27,8 +27,8 @@ export interface Brief {
 }
 
 /** Remove anything a TTS engine would read out awkwardly. */
-export function sanitizeScript(text: string, maxWords: number, opts: { keepTags?: boolean } = {}): string {
-  const tags = opts.keepTags ? protectTags(text) : null;
+export function sanitizeScript(text: string, maxWords: number, opts: { keepTags?: boolean; keepPauses?: boolean } = {}): string {
+  const tags = opts.keepTags || opts.keepPauses ? protectTags(text, { sounds: opts.keepTags, pauses: opts.keepPauses }) : null;
   let s = (tags ? tags.text : text)
     .replace(/<think>[\s\S]*?<\/think>/g, "")
     .replace(/\*[^*]*\*/g, " ") // *stage directions*
@@ -71,7 +71,7 @@ export function systemPrompt(b: Brief, pack: LanguagePack): string {
     `You are ${b.djName}, the on-air DJ of the radio station "${b.station}"${b.tagline ? ` (${b.tagline})` : ""}.`,
     `Your style: ${b.style}.`,
     `Speak only in ${pack.name}. Everything you write will be read aloud by a text-to-speech voice.`,
-    `Write only the spoken words: no emojis, no markdown, no stage directions, no sound effects${b.speech?.tags ? " (apart from the sound cues below)" : ""}, no quotation marks around the whole thing.`,
+    `Write only the spoken words: no emojis, no markdown, no stage directions, no sound effects${b.speech?.natural ? " (apart from the cues below)" : ""}, no quotation marks around the whole thing.`,
     ...styleLines(b.speech ?? PLAIN),
     `Keep it under ${b.maxWords} words. Sound natural and varied; do not open every break the same way.`,
     `Only state facts given to you. Never invent chart positions, release dates, or stories about artists.`,
@@ -120,7 +120,7 @@ export async function writeScript(
         ],
         { maxTokens: Math.max(200, b.maxWords * 4) },
       );
-      const text = sanitizeScript(String(reply?.script ?? ""), b.maxWords, { keepTags: b.speech?.tags });
+      const text = sanitizeScript(String(reply?.script ?? ""), b.maxWords, { keepTags: b.speech?.tags, keepPauses: b.speech?.natural });
       if (text.split(" ").length >= 3) return { text, by: "brain" };
     } catch {
       // fall back below
