@@ -234,6 +234,8 @@ class ChatterboxEngine:
         self._up: tuple[float, bool] = (0.0, False)
         # What the Chatterbox service said it runs on: cpu, cuda or xpu.
         self.device: str | None = None
+        # Set when Chatterbox couldn't use the GPU it was asked for and fell back to the CPU.
+        self.device_warning: str | None = None
 
     def available(self) -> bool:
         return bool(self.url) or self.kokoro.available()
@@ -249,9 +251,11 @@ class ChatterboxEngine:
             up = res.status_code == 200
             if up:
                 try:
-                    self.device = res.json().get("device")
+                    info = res.json()
+                    self.device = info.get("device")
+                    self.device_warning = info.get("warning")
                 except ValueError:
-                    self.device = None
+                    self.device, self.device_warning = None, None
         except httpx.HTTPError:
             up = False
         self._up = (time.monotonic(), up)

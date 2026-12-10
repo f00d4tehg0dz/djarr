@@ -115,3 +115,24 @@ def test_fillers_get_a_beat_when_the_script_forgot_one():
 def test_filler_beats_reach_the_model():
     client.post("/synthesize", json={"text": "Um, so that happened.", "lang": "en"})
     assert backend.calls[-1].text == "Um, [short pause] so that happened."
+
+def test_missing_gpu_falls_back_to_cpu_with_a_warning(monkeypatch):
+    from djarr_chatterbox import models
+
+    monkeypatch.setattr(models, "DEVICE", "xpu")
+    monkeypatch.setattr(models, "_available", lambda d: (False, "there's no /dev/dri in the container"))
+    device, warning = models.pick_device()
+    assert device == "cpu"
+    assert "XPU" in warning and "/dev/dri" in warning
+
+    monkeypatch.setattr(models, "_available", lambda d: (True, ""))
+    assert models.pick_device() == ("xpu", None)
+    monkeypatch.setattr(models, "DEVICE", "cpu")
+    assert models.pick_device() == ("cpu", None)
+
+
+def test_gpu_files_reports_what_the_container_sees(tmp_path, monkeypatch):
+    from djarr_chatterbox import models
+
+    info = models.gpu_files()
+    assert set(info) == {"dri", "render_ok"}

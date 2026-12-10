@@ -10,14 +10,14 @@ afterEach(async () => {
   while (servers.length) await servers.pop()!.close();
 });
 
-async function station(models: string[], voiceUp = true, chatterboxUp?: boolean, device?: string) {
+async function station(models: string[], voiceUp = true, chatterboxUp?: boolean, device?: string, warning?: string) {
   const dir = mkdtempSync(join(tmpdir(), "djarr-checks-"));
   const fetchImpl = (async (url: string) => {
     const u = new URL(String(url));
     if (u.pathname === "/api/tags") return Response.json({ models: models.map((name) => ({ name })) });
     if (u.pathname === "/health" && u.port === "8020" && !voiceUp) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     if (u.pathname === "/health") return Response.json({ ok: true });
-    if (u.pathname === "/engines") return Response.json({ kokoro: { available: true }, chatterbox: { available: true, reachable: chatterboxUp, device } });
+    if (u.pathname === "/engines") return Response.json({ kokoro: { available: true }, chatterbox: { available: true, reachable: chatterboxUp, device, warning } });
     if (u.pathname === "/status-json.xsl") return Response.json({ icestats: { source: { listenurl: "http://localhost:8000/radio" } } });
     return Response.json({ length: 0 });
   }) as typeof fetch;
@@ -76,5 +76,8 @@ describe("system check", () => {
     const arc = await station(["qwen3:4b"], true, true, "xpu");
     arc.app.settings.update({ voice: { engine: "chatterbox" } });
     expect((await get(arc.server)).find((i) => i.id === "chatterbox")!.detail).toContain("Intel Arc GPU");
+    const lost = await station(["qwen3:4b"], true, true, "cpu", "Asked for XPU but there's no /dev/dri in the container. Running on the CPU for now.");
+    lost.app.settings.update({ voice: { engine: "chatterbox" } });
+    expect((await get(lost.server)).find((i) => i.id === "chatterbox")).toMatchObject({ level: "warn", detail: expect.stringContaining("/dev/dri") });
   });
 });

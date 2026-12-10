@@ -7,15 +7,17 @@ FROM ubuntu:24.04
 ARG CHATTERBOX_REF=ab55923c27757c90cfcc407baa57dc25a7d25217
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8 \
     PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    MODELS_DIR=/models HF_HOME=/models/hf CHATTERBOX_DEVICE=xpu SYCL_CACHE_PERSISTENT=1
+    MODELS_DIR=/models HF_HOME=/models/hf CHATTERBOX_DEVICE=xpu SYCL_CACHE_PERSISTENT=1 \
+    SYCL_PI_LEVEL_ZERO_USE_IMMEDIATE_COMMANDLISTS=1
 
-# Intel's GPU user-space drivers, same source as the ACE-Step Arc image.
+# Intel's GPU user-space drivers, the same packages as the ACE-Step Arc image
+# (which runs fine on my B570), plus clinfo for checking from a shell.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends software-properties-common gpg-agent ca-certificates \
  && add-apt-repository -y ppa:kobuk-team/intel-graphics \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      libze-intel-gpu1 libze1 intel-opencl-icd \
+      libze-intel-gpu1 libze1 intel-opencl-icd clinfo intel-gsc \
       python3 python3-venv python3-dev build-essential git libsndfile1 util-linux \
  && rm -rf /var/lib/apt/lists/*
 
