@@ -73,12 +73,45 @@ def test_pauses_become_real_silence():
     from djarr_chatterbox.models import split_pauses
 
     assert split_pauses("Well. [pause] Okay so [long pause] here it is. [pause]") == [
-        ("Well.", 0.5),
-        ("Okay so", 1.0),
+        ("Well.", 0.8),
+        ("Okay so", 1.5),
         ("here it is.", 0.0),
     ]
-    assert split_pauses("[pause] Hi [pause][pause] there") == [("Hi", 1.0), ("there", 0.0)]
+    assert split_pauses("Um, [short pause] I guess.") == [("Um,", 0.4), ("I guess.", 0.0)]
+    assert split_pauses("[pause] Hi [long pause][long pause][pause] there") == [("Hi", 3.0), ("there", 0.0)]
     assert split_pauses("No pauses at all.") == [("No pauses at all.", 0.0)]
     short = client.post("/synthesize", json={"text": "Hi there. So.", "lang": "en"})
     long = client.post("/synthesize", json={"text": "Hi there. [long pause] So.", "lang": "en"})
-    assert len(long.content) - len(short.content) > 24000 * 2 * 0.9
+    assert len(long.content) - len(short.content) > 24000 * 2 * 1.4
+
+
+def test_fillers_get_a_beat_when_the_script_forgot_one():
+    from djarr_chatterbox.models import add_filler_beats as beats
+
+    assert beats("Um, I don't know.", "en") == "Um, [short pause] I don't know."
+    assert beats("I was, uh... kind of hoping you'd call.", "en") == "I was, uh... [short pause] kind of hoping you'd call."
+    assert beats("Let me think. Okay, yes.", "en") == "Let me think. [pause] Okay, yes."
+    assert beats("Well, here's the thing.", "en") == "Well, [short pause] here's the thing."
+    # A run of fillers gets one beat, after the last of them.
+    assert beats("Well, um, it's complicated.", "en") == "Well, um, [short pause] it's complicated."
+    # Already paused, mid-sentence "well", part of another word, or nothing after: left alone.
+    assert beats("Um, [long pause] fine.", "en") == "Um, [long pause] fine."
+    assert beats("That went well, honestly.", "en") == "That went well, honestly."
+    assert beats("Drum, bass and a bit of hum, mostly.", "en") == "Drum, bass and a bit of hum, mostly."
+    assert beats("I mean, um", "en") == "I mean, um"
+    # Never more than two added in a line.
+    assert beats("Um, a. Uh, b. Er, c.", "en").count("[") == 2
+    # Other languages.
+    assert beats("Eh, no sé.", "es") == "Eh, [short pause] no sé."
+    assert beats("Euh, je sais pas.", "fr") == "Euh, [short pause] je sais pas."
+    assert beats("Deixa eu pensar... acho que sim.", "pt") == "Deixa eu pensar... [pause] acho que sim."
+    assert beats("Ähm, keine Ahnung.", "de") == "Ähm, [short pause] keine Ahnung."
+    assert beats("えっと、わかりません。", "ja") == "えっと、 [short pause]わかりません。"
+    assert beats("En todo esto, la verdad.", "es") == "En todo esto, la verdad."
+    # Languages without a list are left as they are.
+    assert beats("Um, hallo.", "nl") == "Um, hallo."
+
+
+def test_filler_beats_reach_the_model():
+    client.post("/synthesize", json={"text": "Um, so that happened.", "lang": "en"})
+    assert backend.calls[-1].text == "Um, [short pause] so that happened."

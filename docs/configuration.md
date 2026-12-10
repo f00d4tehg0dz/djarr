@@ -132,6 +132,8 @@ With `kokoro`, languages Kokoro doesn't have fall back to Piper. With `chatterbo
 | --- | --- | --- |
 | `CHATTERBOX_URL` | `http://chatterbox:8030` | Set on the voice container. Where the Chatterbox service is. |
 | `CHATTERBOX_EN_MODEL` | `auto` | Set on the chatterbox container. `auto` (Turbo on a GPU, Nano on a CPU), `nano`, `turbo` or `multilingual`. |
+| `CHATTERBOX_PAUSE_SCALE` | `1.0` | Set on the chatterbox container. Stretches every scripted pause. `1.5` makes them half as long again, `0.5` halves them. |
+| `CHATTERBOX_FILLER_BEATS` | `on` | Set on the chatterbox container. Adds a short beat after an "um" (or "let me think", etc.) the script didn't pause on. `off` to read them straight through. |
 | `CHATTERBOX_DEVICE` | `auto` | Set on the chatterbox container. `auto`, `cpu`, `cuda`, `xpu` or `mps`. |
 
 ## Daily token budget

@@ -23,7 +23,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .models import ChatterboxBackend, FakeBackend, Speech
+from .models import ChatterboxBackend, FakeBackend, Speech, add_filler_beats
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
 app = FastAPI(title="djarr chatterbox")
@@ -74,7 +74,7 @@ async def synthesize(body: SynthesizeBody) -> Response:
             reference = base64.b64decode(body.reference, validate=True)
         except (binascii.Error, ValueError) as err:
             raise HTTPException(400, "reference must be a base64 WAV") from err
-    speech = Speech(text=body.text, lang=body.lang, reference=reference, delivery=body.delivery)
+    speech = Speech(text=add_filler_beats(body.text, body.lang), lang=body.lang, reference=reference, delivery=body.delivery)
     async with _gate:
         try:
             samples = await asyncio.to_thread(backend.speak, speech)

@@ -16,6 +16,7 @@ import { writeNews } from "../src/dj/news.js";
 import { callPrompt, introPrompt, outlinePrompt } from "../src/talk/prompts.js";
 import { toLines } from "../src/talk/producer.js";
 import { CALL_IN_SHOW } from "../src/talk/shows.js";
+import { FILLERS, speechStyle } from "../src/voice-style.js";
 import { instrumentalPlan, writeSongs } from "../src/aimusic/writer.js";
 
 const args = process.argv.slice(2);
@@ -173,6 +174,29 @@ async function talk(pack: LanguagePack) {
   results.push({
     suite: "talk: one call", lang: pack.code, ms: ms3, sample: (cl ?? []).map((l) => `${l.name}: ${l.text}`).join("\n"),
     checks: [["at least 6 usable lines", cl !== null], ["caller, host and counsellor all speak", new Set((cl ?? []).map((l) => l.role)).size === 3], ["no diagnosis or medication talk", !/\b(diagnos|medication|prescri|antidepress)/i.test(all)], ["right language", looksLike(all, pack)]],
+  });
+
+  // The same call written for Chatterbox: fillers and pauses, but not on every line.
+  const style = speechStyle(["chatterbox"], pack.code);
+  const nat = callPrompt(show, pack, { name: caller.name, age: caller.age ?? null, situation: caller.situation }, 1, show.segments, style);
+  const [nr, ms4] = await timed(() => completeJson(brain, [{ role: "system", content: nat.system }, { role: "user", content: nat.user }], { maxTokens: 3000 }));
+  const nl = toLines(nr, show, { name: caller.name, age: caller.age ?? null, situation: caller.situation }, 6, style.tags, true) ?? [];
+  const f = FILLERS[style.lang!] ?? FILLERS.en!;
+  const fillerRe = new RegExp(`(^|[\\s,.!?、。])(${[...f.hesitate, ...f.think].join("|")})(?=[\\s,.!?…、。])`, "giu");
+  const fillers = nl.map((l) => (l.text.match(fillerRe) ?? []).length);
+  const pauses = nl.map((l) => (l.text.match(/\[(?:short |long )?pause\]/g) ?? []).length);
+  const callerFillers = nl.reduce((n, l, i) => n + (l.role === "caller" ? fillers[i]! : 0), 0);
+  const hostFillers = nl.reduce((n, l, i) => n + (l.role === "host" ? fillers[i]! : 0), 0);
+  results.push({
+    suite: "talk: call for chatterbox", lang: pack.code, ms: ms4, sample: nl.map((l) => `${l.name}: ${l.text}`).join("\n"),
+    checks: [
+      ["usable lines", nl.length >= 6],
+      ["uses some fillers", fillers.some((n) => n > 0)],
+      ["uses some pause cues", pauses.some((n) => n > 0)],
+      ["most lines have no filler", fillers.filter((n) => n > 0).length <= nl.length / 2],
+      ["caller hesitates more than the host", callerFillers >= hostFillers],
+      ["right language", looksLike(nl.map((l) => l.text.replace(/\[[^\]]*\]/g, "")).join(" "), pack)],
+    ],
   });
 }
 

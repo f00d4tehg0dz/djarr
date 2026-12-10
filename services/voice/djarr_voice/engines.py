@@ -48,7 +48,7 @@ class SpeechRequest:
 # Sound cues Chatterbox's English models perform ("[laugh]"). Every other
 # engine would read them out, so they come out before it sees the text.
 # Sound cues and pauses only Chatterbox acts on; every other engine drops them.
-SOUND_TAG = re.compile(r"\s*\[\s*(?:laugh|chuckle|sigh|gasp|clear throat|cough|groan|sniff|shush|long pause|pause|long beat|beat)\s*\]\s*", re.I)
+SOUND_TAG = re.compile(r"\s*\[\s*(?:laugh|chuckle|sigh|gasp|clear throat|cough|groan|sniff|shush|(?:short|long)\s+(?:pause|beat)|pause|beat)\s*\]\s*", re.I)
 
 
 def strip_tags(text: str) -> str:
