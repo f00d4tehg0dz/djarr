@@ -66,6 +66,8 @@ describe("voice library", () => {
       const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
       seen.push({ url: `${init.method ?? "GET"} ${u.pathname}`, body });
       if (u.pathname === "/voices") return Response.json({ kokoro: [{ id: "am_michael", name: "Michael", lang: "en", accent: "American English", gender: "male", kind: "kokoro" }], clips: [] });
+      if (u.pathname === "/voices/catalog") return Response.json({ voices: [{ id: "vc-oliver", installed: false }], skipped: 32 });
+      if (u.pathname === "/voices/catalog/import") return Response.json({ imported: 29, already: 0, failed: [] });
       if (u.pathname === "/voices/clips/bad") return Response.json({ detail: "That isn't a WAV file." }, { status: 400 });
       if (u.pathname.startsWith("/voices/clips/")) return Response.json(init.method === "DELETE" ? { ok: true } : { id: "mine", seconds: 12 });
       if (u.pathname === "/synthesize") return new Response(new Uint8Array([82, 73, 70, 70]), { headers: { "content-type": "audio/wav" } });
@@ -95,5 +97,13 @@ describe("voice library", () => {
     const synth = seen.find((x) => x.url === "POST /synthesize")!.body;
     expect(synth).toMatchObject({ engine: "chatterbox", voice: "am_michael", delivery: "lively", lang: "en" });
     expect(synth.text.length).toBeGreaterThan(10);
+  });
+
+  it("lists the Voice Creator catalog and imports it through the voice service", async () => {
+    const { call, seen } = await station();
+    expect((await call("GET", "/api/admin/voices/catalog")).json().voices[0].id).toBe("vc-oliver");
+    const res = await call("POST", "/api/admin/voices/catalog/import", { community: true, ids: ["vc-oliver", 7] });
+    expect(res.json().imported).toBe(29);
+    expect(seen.find((x) => x.url === "POST /voices/catalog/import")!.body).toEqual({ ids: ["vc-oliver"], community: true, force: false });
   });
 });

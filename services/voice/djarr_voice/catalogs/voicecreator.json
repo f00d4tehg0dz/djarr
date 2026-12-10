@@ -1,0 +1,1366 @@
+{
+ "source": "https://voicecreator.pro/voices",
+ "fetched": "2026-12-10",
+ "note": "Names, tags and sample links from the public voice library page. The audio stays on their servers; djarr downloads it into your own install when you import.",
+ "skipped": 32,
+ "voices": [
+  {
+   "id": "vc-oliver",
+   "name": "Oliver",
+   "role": "Science explainer",
+   "title": "Oliver - Science explainer",
+   "description": "An energetic young British voice that makes science feel exciting.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "educational",
+    "narration",
+    "social-media",
+    "entertainment",
+    "clear",
+    "enthusiastic"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/74010df61b9f6af4ec5a8bbe23b07c91.mp3",
+   "page": "https://voicecreator.pro/voices#4202d66ffec86bb67983bf39160e5540"
+  },
+  {
+   "id": "vc-walter",
+   "name": "Walter",
+   "role": "Calm documentary narrator",
+   "title": "Walter - Calm documentary narrator",
+   "description": "An unhurried older baritone made for nature and history films.",
+   "lang": "en",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "narration",
+    "social-media",
+    "documentary",
+    "deep",
+    "calm",
+    "measured"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "documentary"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/8e92e12a7c3eba6b7ae79bc8c4da9c78.mp3",
+   "page": "https://voicecreator.pro/voices#42579d6de43deb44d1845edd46e564e6"
+  },
+  {
+   "id": "vc-eleanor",
+   "name": "Eleanor",
+   "role": "Storytelling history professor",
+   "title": "Eleanor - Storytelling history professor",
+   "description": "A warm young woman who makes history feel like a story.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "educational",
+    "social-media",
+    "narration",
+    "teacher",
+    "warm",
+    "storytelling"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/41e8e9cc67af2f8fe088dfdac94b3fb2.mp3",
+   "page": "https://voicecreator.pro/voices#c13751fd4fe2e1a0ce9179b105d51071"
+  },
+  {
+   "id": "vc-claire",
+   "name": "Claire",
+   "role": "Warm audiobook storyteller",
+   "title": "Claire - Warm audiobook storyteller",
+   "description": "A rich, expressive female narrator for novels and long-form audiobooks.",
+   "lang": "en",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "social-media",
+    "entertainment",
+    "character-voice",
+    "storytelling",
+    "warm",
+    "expressive"
+   ],
+   "collections": [
+    "premium",
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/10f5119672a9d152ba6c4828e11cbbbc.mp3",
+   "page": "https://voicecreator.pro/voices#511d2b1f221eac1fce2709909a05e724"
+  },
+  {
+   "id": "vc-alistair",
+   "name": "Alistair",
+   "role": "Epic fantasy narrator",
+   "title": "Alistair - Epic fantasy narrator",
+   "description": "A commanding British baritone for fantasy epics and cinematic openings.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "social-media",
+    "entertainment",
+    "character-voice",
+    "cinematic",
+    "dramatic",
+    "deep",
+    "storytelling"
+   ],
+   "collections": [
+    "premium",
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/a531b9c5ec169e19865329ff86e5eb68.mp3",
+   "page": "https://voicecreator.pro/voices#32ac0299575a7922972934697bd36583"
+  },
+  {
+   "id": "vc-earl",
+   "name": "Earl",
+   "role": "Gravelly western narrator",
+   "title": "Earl - Gravelly western narrator",
+   "description": "A rugged, gravelly Southern voice for westerns and frontier tales.",
+   "lang": "en",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "narration",
+    "social-media",
+    "entertainment",
+    "storytelling",
+    "raspy",
+    "low",
+    "husky"
+   ],
+   "collections": [
+    "premium",
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/e1e4f4633ab871e990b0641d2d9bd0bf.mp3",
+   "page": "https://voicecreator.pro/voices#72ef76a7c417a7a50e56442e925128ff"
+  },
+  {
+   "id": "vc-helena",
+   "name": "Helena",
+   "role": "History documentary host",
+   "title": "Helena - History documentary host",
+   "description": "A crisp, intelligent British woman narrating history and culture.",
+   "lang": "en",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "educational",
+    "social-media",
+    "documentary",
+    "clear",
+    "measured"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "educational",
+    "documentary"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/78da0783932e8ae1637f1d655a713a52.mp3",
+   "page": "https://voicecreator.pro/voices#d99cf0b3df5f27904efa0449c7d01b03"
+  },
+  {
+   "id": "vc-pieter",
+   "name": "Pieter",
+   "role": "South African safari guide",
+   "title": "Pieter - South African safari guide",
+   "description": "A warm, enthusiastic South African guide for nature content.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "social-media",
+    "narration",
+    "entertainment",
+    "documentary",
+    "warm",
+    "enthusiastic"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "educational",
+    "documentary"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/8c980cd0f12b6324ab3dccbc544ae8ad.mp3",
+   "page": "https://voicecreator.pro/voices#29a5d666ab8231447318288f9b208fc1"
+  },
+  {
+   "id": "vc-lily",
+   "name": "Lily",
+   "role": "Children's book reader",
+   "title": "Lily - Children's book reader",
+   "description": "A bright, playful young woman reading picture books with big expression.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "narration",
+    "social-media",
+    "entertainment",
+    "character-voice",
+    "storytelling",
+    "cheerful",
+    "playful",
+    "animated"
+   ],
+   "collections": [
+    "premium",
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/d5dd033a3e209323d12192fd4d16224e.mp3",
+   "page": "https://voicecreator.pro/voices#ebffc388c6240e0bc78056fd3b555550"
+  },
+  {
+   "id": "vc-nora",
+   "name": "Nora",
+   "role": "Literary fiction narrator",
+   "title": "Nora - Literary fiction narrator",
+   "description": "A smooth, intimate young female voice for literary novels.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "narration",
+    "social-media",
+    "narrative",
+    "smooth",
+    "intimate"
+   ],
+   "collections": [
+    "premium",
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/002b9ce2c6c519e41870a03c3c1ecff9.mp3",
+   "page": "https://voicecreator.pro/voices#54bd0fbb84089bc7988ab5811f706ebd"
+  },
+  {
+   "id": "vc-arjun",
+   "name": "Arjun",
+   "role": "Indian tech explainer",
+   "title": "Arjun - Indian tech explainer",
+   "description": "A clear, friendly young Indian man explaining tech and coding.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "educational",
+    "social-media",
+    "narration",
+    "clear",
+    "friendly"
+   ],
+   "collections": [
+    "premium",
+    "narration",
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/690e5a68b1641c2eccf4d42a1e39b0c9.mp3",
+   "page": "https://voicecreator.pro/voices#04f74327ffaa1ab96d75ac9e3e7a6cf9"
+  },
+  {
+   "id": "vc-matilda",
+   "name": "Matilda",
+   "role": "Aussie travel vlogger",
+   "title": "Matilda - Aussie travel vlogger",
+   "description": "A sunny, upbeat Australian woman sharing travel adventures.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "social-media",
+    "conversational",
+    "entertainment",
+    "cheerful",
+    "energetic"
+   ],
+   "collections": [
+    "premium"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/628ffdfda1671557205d8cbfbbe74830.mp3",
+   "page": "https://voicecreator.pro/voices#ae7e9d4f2612d8dd2d1bdad0dd556849"
+  },
+  {
+   "id": "vc-tyler",
+   "name": "Tyler",
+   "role": "Young audiobook narrator",
+   "title": "Tyler - Young audiobook narrator",
+   "description": "A clear, friendly young male voice for young adult fiction.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "narration",
+    "social-media",
+    "narrative",
+    "clear",
+    "friendly"
+   ],
+   "collections": [
+    "narration"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/fd252f47ff5962c0d1686bb4eb70fe8e.mp3",
+   "page": "https://voicecreator.pro/voices#1e6ffc615055a9b6253aab4d68644cd3"
+  },
+  {
+   "id": "vc-rosie",
+   "name": "Rosie",
+   "role": "Kids learning host",
+   "title": "Rosie - Kids learning host",
+   "description": "A cheerful, animated young woman for children's learning videos.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "educational",
+    "narration",
+    "entertainment",
+    "cheerful",
+    "animated",
+    "playful"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/078f07f1fbd04dda2bf854d6faa63eba.mp3",
+   "page": "https://voicecreator.pro/voices#bbf23414cb2c134ff4be5543ac9c8831"
+  },
+  {
+   "id": "vc-michael",
+   "name": "Michael",
+   "role": "Calm software explainer",
+   "title": "Michael - Calm software explainer",
+   "description": "A calm, lower, reassuring American voice for longer walkthroughs.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "social-media",
+    "conversational",
+    "calm",
+    "clear",
+    "neutral-tone",
+    "measured",
+    "professional"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/4934f3ec4769f0df876648d72a77a00c.mp3",
+   "page": "https://voicecreator.pro/voices#a99702b8f3bd88b2aee8f566c37cdc2f"
+  },
+  {
+   "id": "vc-linda",
+   "name": "Linda",
+   "role": "Patient math teacher",
+   "title": "Linda - Patient math teacher",
+   "description": "A calm, clear woman explaining step by step.",
+   "lang": "en",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "narration",
+    "teacher",
+    "calm",
+    "clear"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/0b24e38127d2d34e74fe5b1d19bbe8b7.mp3",
+   "page": "https://voicecreator.pro/voices#d902a504b32a796ce6d35e6dd76fd4eb"
+  },
+  {
+   "id": "vc-reginald",
+   "name": "Reginald",
+   "role": "University lecturer",
+   "title": "Reginald - University lecturer",
+   "description": "A serious, authoritative older British academic.",
+   "lang": "en",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "educational",
+    "narration",
+    "authoritative",
+    "measured",
+    "serious"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/5ec1a4c30251a113e6648b905c6ae5e0.mp3",
+   "page": "https://voicecreator.pro/voices#483d8f85a1af08cb95dcd2832b8ab5c8"
+  },
+  {
+   "id": "vc-sophie",
+   "name": "Sophie",
+   "role": "Friendly language tutor",
+   "title": "Sophie - Friendly language tutor",
+   "description": "A clear, slow, friendly young woman for language lessons.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "educational",
+    "narration",
+    "conversational",
+    "teacher",
+    "friendly",
+    "clear",
+    "slow"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/8592e68d01dad5d5a6f4c2fa125c3db0.mp3",
+   "page": "https://voicecreator.pro/voices#c71ce2519a8ee9ab0d11bf63398752e1"
+  },
+  {
+   "id": "vc-lucy",
+   "name": "Lucy",
+   "role": "Neutral British tutorial voice",
+   "title": "Lucy - Neutral British tutorial voice",
+   "description": "A clear, neutral British voice for practical how-to videos.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "educational",
+    "social-media",
+    "conversational",
+    "clear",
+    "neutral-tone",
+    "friendly",
+    "crisp"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/95f9c9d9d32bf10ce6b4cac690871217.mp3",
+   "page": "https://voicecreator.pro/voices#cbad004dfea121c506ab15b173885781"
+  },
+  {
+   "id": "vc-lauren",
+   "name": "Lauren",
+   "role": "Corporate trainer",
+   "title": "Lauren - Corporate trainer",
+   "description": "A confident, professional woman for training and onboarding videos.",
+   "lang": "en",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "narration",
+    "professional",
+    "confident",
+    "clear"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/879ee9d8266f52d972fde0c89856dd2d.mp3",
+   "page": "https://voicecreator.pro/voices#9735104b21e65a116ec89243e4a87668"
+  },
+  {
+   "id": "vc-edmund",
+   "name": "Edmund",
+   "role": "British nature narrator",
+   "title": "Edmund - British nature narrator",
+   "description": "A warm, curious British voice for wildlife and science documentaries.",
+   "lang": "en",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "narration",
+    "social-media",
+    "documentary",
+    "warm",
+    "gentle",
+    "authoritative"
+   ],
+   "collections": [
+    "documentary"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/806a208c90c178d4b50a8591255334c7.mp3",
+   "page": "https://voicecreator.pro/voices#dd07a3d817b118c2e8a903a30d4b044d"
+  },
+  {
+   "id": "vc-rin",
+   "name": "Rin",
+   "role": "Tsundere anime girl",
+   "title": "Rin - Tsundere anime girl",
+   "description": "A high, sharp, flustered anime girl for character voices.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "character-voice",
+    "entertainment",
+    "social-media",
+    "anime",
+    "playful",
+    "angry",
+    "high"
+   ],
+   "collections": [
+    "anime"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/c3db410c9f937beb7a3961d256b7c5b1.mp3",
+   "page": "https://voicecreator.pro/voices#547cc211d282cfb271d33d76dfe5574d"
+  },
+  {
+   "id": "vc-sakura",
+   "name": "Sakura",
+   "role": "Bright anime heroine",
+   "title": "Sakura - Bright anime heroine",
+   "description": "A sweet, high, cheerful young female lead for anime.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "character-voice",
+    "entertainment",
+    "social-media",
+    "anime",
+    "high",
+    "bright",
+    "cheerful"
+   ],
+   "collections": [
+    "anime"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/dc011edfa6815edfa6b60bdbc45d7f2d.mp3",
+   "page": "https://voicecreator.pro/voices#bd72d180ac2b5e4f629d2d6f165a83e5"
+  },
+  {
+   "id": "vc-kai",
+   "name": "Kai",
+   "role": "Anime hero",
+   "title": "Kai - Anime hero",
+   "description": "A determined, energetic young male lead for anime and games.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "character-voice",
+    "entertainment",
+    "social-media",
+    "anime",
+    "energetic",
+    "confident"
+   ],
+   "collections": [
+    "anime"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/4b36b8822ab05178cb83c7cbb6334a95.mp3",
+   "page": "https://voicecreator.pro/voices#985c1952938ca4368ffd8ff5a04a3ff0"
+  },
+  {
+   "id": "vc-angus",
+   "name": "Angus",
+   "role": "Grumpy Scottish dwarf",
+   "title": "Angus - Grumpy Scottish dwarf",
+   "description": "A gruff, cranky Scottish dwarf for fantasy games.",
+   "lang": "en",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "character-voice",
+    "entertainment",
+    "social-media",
+    "gaming",
+    "raspy",
+    "angry"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/ecd578ac813fb7f784b1ce8acd556873.mp3",
+   "page": "https://voicecreator.pro/voices#291b92b23467757edb37e82f4fafc2d1"
+  },
+  {
+   "id": "vc-valerie",
+   "name": "Valerie",
+   "role": "Battle commander",
+   "title": "Valerie - Battle commander",
+   "description": "A strong, commanding woman leading troops in games and drama.",
+   "lang": "en",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "character-voice",
+    "entertainment",
+    "gaming",
+    "authoritative",
+    "confident",
+    "dramatic"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/2ac98f6111de16fb9ca2b3eccffba90f.mp3",
+   "page": "https://voicecreator.pro/voices#52e99be9d0bc4286c2886a9b907c1959"
+  },
+  {
+   "id": "vc-logan",
+   "name": "Logan",
+   "role": "Esports caster",
+   "title": "Logan - Esports caster",
+   "description": "A fast, hyped young caster for gaming highlights.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "gaming",
+    "announcer",
+    "entertainment",
+    "energetic",
+    "fast"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/87eabd582bbe57e771464e90601c48ab.mp3",
+   "page": "https://voicecreator.pro/voices#659caf1b737e9ab652b2ff14f91be710"
+  },
+  {
+   "id": "vc-blake",
+   "name": "Blake",
+   "role": "Energy drink hype",
+   "title": "Blake - Energy drink hype",
+   "description": "A loud, dynamic young male voice for extreme and gaming ads.",
+   "lang": "en",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "advertisement",
+    "social-media",
+    "entertainment",
+    "gaming",
+    "energetic",
+    "dynamic"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/f53b6738d201d5e2225407618306a318.mp3",
+   "page": "https://voicecreator.pro/voices#5d975690fc9f4b9e04a15bc49aa87a5c"
+  },
+  {
+   "id": "vc-zoe",
+   "name": "Zoe",
+   "role": "Game tutorial guide",
+   "title": "Zoe - Game tutorial guide",
+   "description": "A friendly, clear young woman guiding players through a game.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "entertainment",
+    "conversational",
+    "educational",
+    "gaming",
+    "character",
+    "friendly",
+    "clear"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "voicecreator",
+   "author": "Voice Creator Pro",
+   "audio": "https://catalog.vcp.name/audio/d454edda0bc696cc80e8d07c85f24494.mp3",
+   "page": "https://voicecreator.pro/voices#900e905017a3a905bdeb11fdb8d7a3aa"
+  },
+  {
+   "id": "vcc-ru-calm-woman",
+   "name": "Calm woman (Russian)",
+   "role": "",
+   "title": "Спокойный женский голос",
+   "description": "A calm, measured woman's voice for narration and a cosy mood.",
+   "lang": "ru",
+   "gender": "female",
+   "age": "old",
+   "tags": [
+    "narration",
+    "entertainment",
+    "medium",
+    "calm",
+    "measured",
+    "smooth",
+    "clear",
+    "expressive",
+    "storytelling",
+    "narrative",
+    "friendly",
+    "neutral-tone"
+   ],
+   "collections": [
+    "narration"
+   ],
+   "origin": "community",
+   "author": "Альмина Казыханова",
+   "audio": "https://platform.r2.fish.audio/task/18f869208a9742c78c56f063f70b3472.mp3",
+   "page": "https://voicecreator.pro/voices#2a1036d645634680b3cc69aeeb60375b"
+  },
+  {
+   "id": "vcc-es-locutor-k",
+   "name": "Announcer K (Spanish)",
+   "role": "",
+   "title": "voz de locutor k",
+   "description": "A deep and authoritative middle-aged male voice with a calm, serious tone. It is well-suited for philosophical narration, educational content, and dramatic storytelling in Spanish.",
+   "lang": "es",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "narration",
+    "deep",
+    "serious",
+    "calm",
+    "authoritative",
+    "spanish",
+    "documentary"
+   ],
+   "collections": [
+    "narration",
+    "documentary"
+   ],
+   "origin": "community",
+   "author": "Ferrnanfloo",
+   "audio": "https://platform.r2.fish.audio/task/9c0265a65e544536abbd8176e0d9214f.mp3",
+   "page": "https://voicecreator.pro/voices#3f45a7fd7a614655a61eb7027b955783"
+  },
+  {
+   "id": "vcc-fish-ethan",
+   "name": "Ethan",
+   "role": "",
+   "title": "Ethan",
+   "description": "A curious explainer.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "narration",
+    "professional",
+    "clear",
+    "calm",
+    "authoritative",
+    "documentary"
+   ],
+   "collections": [
+    "narration",
+    "educational",
+    "documentary"
+   ],
+   "origin": "community",
+   "author": "Fish Official",
+   "audio": "https://platform.r2.fish.audio/task/bdd677ed767744fc91f166468786264b.mp3",
+   "page": "https://voicecreator.pro/voices#536d3a5e000945adb7038665781a4aca"
+  },
+  {
+   "id": "vcc-fish-sarah",
+   "name": "Sarah",
+   "role": "",
+   "title": "Sarah",
+   "description": "An engaged speaker.",
+   "lang": "en",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "conversational",
+    "narration",
+    "soft",
+    "breathy",
+    "intimate",
+    "gentle",
+    "sincere"
+   ],
+   "collections": [
+    "narration"
+   ],
+   "origin": "community",
+   "author": "Fish Official",
+   "audio": "https://platform.r2.fish.audio/task/4e204945670c460c86fdab57512cb308.mp3",
+   "page": "https://voicecreator.pro/voices#933563129e564b19a115bedd57b7406a"
+  },
+  {
+   "id": "vcc-fish-adrian",
+   "name": "Adrian",
+   "role": "",
+   "title": "Adrian",
+   "description": "A steady and reliable narrator.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "deep",
+    "slow",
+    "measured",
+    "serious",
+    "dramatic",
+    "storytelling"
+   ],
+   "collections": [
+    "narration"
+   ],
+   "origin": "community",
+   "author": "Fish Official",
+   "audio": "https://platform.r2.fish.audio/task/d730b09f4a484316a77ecc86137e85fb.mp3",
+   "page": "https://voicecreator.pro/voices#bf322df2096a46f18c579d0baa36f41d"
+  },
+  {
+   "id": "vcc-slax",
+   "name": "Slax",
+   "role": "",
+   "title": "Slax",
+   "description": "This male voice delivers clear, precise, and measured narration, ideal for educational content and professional presentations.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "medium",
+    "clear",
+    "crisp",
+    "smooth",
+    "calm",
+    "measured",
+    "professional",
+    "neutral-tone",
+    "confident",
+    "social-media",
+    "narration",
+    "educational"
+   ],
+   "collections": [
+    "narration",
+    "educational"
+   ],
+   "origin": "community",
+   "author": "Thiago",
+   "audio": "https://platform.r2.fish.audio/task/a9826fbfc0b347ae807340493fe4ac1f.mp3",
+   "page": "https://voicecreator.pro/voices#c5f56a6cc2ec4fa8920cb4c5889a3fb7"
+  },
+  {
+   "id": "vcc-horror",
+   "name": "Horror",
+   "role": "",
+   "title": "horror",
+   "description": "A deep and serious middle-aged male voice with a calm, mysterious tone. Well-suited for suspenseful narration, documentaries, or cinematic storytelling.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "deep",
+    "low",
+    "serious",
+    "calm",
+    "mysterious",
+    "storytelling"
+   ],
+   "collections": [
+    "narration"
+   ],
+   "origin": "community",
+   "author": "Modestas",
+   "audio": "https://platform.r2.fish.audio/task/20bc0df607cd466180e27001089378a8.mp3",
+   "page": "https://voicecreator.pro/voices#ef9c79b62ef34530bf452c0e50e3c260"
+  },
+  {
+   "id": "vcc-es-esqueleto-voz",
+   "name": "Esqueleto voz (Spanish)",
+   "role": "",
+   "title": "Esqueleto voz",
+   "description": "This energetic young male voice delivers content with a dramatic and engaging tone, perfect for fast-paced educational or storytelling videos. Latin American Spanish accent.",
+   "lang": "es",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "social-media",
+    "educational",
+    "energetic",
+    "dramatic",
+    "storytelling",
+    "spanish",
+    "latin american"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "Buma Beats",
+   "audio": "https://platform.r2.fish.audio/task/1df2a20dd27d480d88f2380b13274bf0.mp3",
+   "page": "https://voicecreator.pro/voices#a335d470fff248e8890dce6550a2874b"
+  },
+  {
+   "id": "vcc-ru-professional-man",
+   "name": "Professional man (Russian)",
+   "role": "",
+   "title": "Мужской Профессиональный213",
+   "description": "A confident, clear man's voice for business presentations and learning material.",
+   "lang": "ru",
+   "gender": "male",
+   "age": "young",
+   "tags": [
+    "conversational",
+    "narration",
+    "educational",
+    "medium",
+    "clear",
+    "confident",
+    "professional",
+    "authoritative",
+    "calm",
+    "serious",
+    "measured",
+    "smooth",
+    "expressive",
+    "storytelling"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "68bvjy2x",
+   "audio": "https://platform.r2.fish.audio/task/796ede3d8c554d4790fb7f2346415e94.mp3",
+   "page": "https://voicecreator.pro/voices#7312c38557eb4fb384e3874e8e9cea67"
+  },
+  {
+   "id": "vcc-es-chica",
+   "name": "Chica (Spanish)",
+   "role": "",
+   "title": "Chica",
+   "description": "A young female voice with an energetic and friendly tone, speaking clearly in Spanish. Bright and fast-paced, good for tutorials and educational content.",
+   "lang": "es",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "educational",
+    "social-media",
+    "bright",
+    "energetic",
+    "clear",
+    "friendly",
+    "spanish"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "Yuyesgarcesm",
+   "audio": "https://platform.r2.fish.audio/task/f2314568bc764d01bbc6056d4ccb84ed.mp3",
+   "page": "https://voicecreator.pro/voices#35929683c49c4ec0bf779dc07d22620b"
+  },
+  {
+   "id": "vcc-ja-fuuka",
+   "name": "Fuuka (Japanese)",
+   "role": "",
+   "title": "ふうか",
+   "description": "An energetic, friendly Japanese voice for informative content. Crisp and fast-paced.",
+   "lang": "ja",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "social-media",
+    "educational",
+    "energetic",
+    "fast",
+    "friendly",
+    "clear",
+    "japanese"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "株式会社Namaka",
+   "audio": "https://platform.r2.fish.audio/task/5e0ef2315d5d4d36bb5a44a8a647d798.mp3",
+   "page": "https://voicecreator.pro/voices#46745543e52548238593a3962be77e3a"
+  },
+  {
+   "id": "vcc-es-verity",
+   "name": "Verity (Spanish)",
+   "role": "",
+   "title": "Verity",
+   "description": "A friendly, energetic woman's voice, good for virtual assistants or animated characters.",
+   "lang": "es",
+   "gender": "female",
+   "age": "middle-aged",
+   "tags": [
+    "conversational",
+    "character-voice",
+    "educational",
+    "medium",
+    "bright",
+    "warm",
+    "energetic",
+    "friendly",
+    "cheerful",
+    "expressive",
+    "animated",
+    "clear"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "Alexix Ramirez",
+   "audio": "https://platform.r2.fish.audio/task/f07ed42017b04726a22b7eb4e2ae3589.mp3",
+   "page": "https://voicecreator.pro/voices#692eb1e1023242219dc8caae8c56fb12"
+  },
+  {
+   "id": "vcc-es-sabio",
+   "name": "Sabio (Spanish)",
+   "role": "",
+   "title": "Sabio expandido",
+   "description": "A calm voice-over for a relaxed script.",
+   "lang": "es",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "educational",
+    "narration",
+    "smooth",
+    "warm",
+    "confident",
+    "spanish"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "jhereblue",
+   "audio": "https://platform.r2.fish.audio/task/bbd112cd80b94d9b8d2794a945722bf7.mp3",
+   "page": "https://voicecreator.pro/voices#60a33602dacc4d899cb671b024e66d8c"
+  },
+  {
+   "id": "vcc-es-esqueleto",
+   "name": "Esqueleto (Spanish)",
+   "role": "",
+   "title": "Esqueleto",
+   "description": "A middle-aged male voice with an energetic and authoritative tone, speaking clearly in Spanish. Good for educational narration.",
+   "lang": "es",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "social-media",
+    "narration",
+    "energetic",
+    "clear",
+    "professional",
+    "authoritative",
+    "spanish",
+    "rhythmic"
+   ],
+   "collections": [
+    "educational"
+   ],
+   "origin": "community",
+   "author": "Anthony Mora",
+   "audio": "https://platform.r2.fish.audio/task/da8d895d2c004aaca2730ce4b4b4df12.mp3",
+   "page": "https://voicecreator.pro/voices#53042fcee6b84e138e72db017d9e50a6"
+  },
+  {
+   "id": "vcc-es-dio-historias",
+   "name": "Historias (Spanish)",
+   "role": "",
+   "title": "Dio Historias",
+   "description": "A professional and calm middle-aged male voice with a clear, neutral Spanish accent, ideal for educational narration or documentary storytelling.",
+   "lang": "es",
+   "gender": "male",
+   "age": "old",
+   "tags": [
+    "educational",
+    "narration",
+    "documentary",
+    "professional",
+    "calm",
+    "measured",
+    "clear",
+    "neutral-tone",
+    "spanish"
+   ],
+   "collections": [
+    "documentary"
+   ],
+   "origin": "community",
+   "author": "2UserFLEX",
+   "audio": "https://platform.r2.fish.audio/task/6943857f415342de81222a99ad6ee8e4.mp3",
+   "page": "https://voicecreator.pro/voices#ac594943984a47e7a827416eb263c7b1"
+  },
+  {
+   "id": "vcc-sss-newsreader",
+   "name": "Newsreader",
+   "role": "",
+   "title": "SSS",
+   "description": "A professional and clear middle-aged male voice with a measured, informative tone. Ideal for news reporting, documentaries, or educational content.",
+   "lang": "en",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "narration",
+    "professional",
+    "calm",
+    "clear",
+    "measured",
+    "documentary",
+    "radio"
+   ],
+   "collections": [
+    "documentary"
+   ],
+   "origin": "community",
+   "author": "Bano Bali",
+   "audio": "https://platform.r2.fish.audio/task/53225d7ffc304d5893eb802f1e75689b.mp3",
+   "page": "https://voicecreator.pro/voices#51bae506d39b4ca586cc7a2a2fe4216f"
+  },
+  {
+   "id": "vcc-zh-three-kingdoms",
+   "name": "Three Kingdoms ad voice (Mandarin)",
+   "role": "",
+   "title": "常用三国",
+   "description": "A young male voice with an energetic and enthusiastic tone, speaking standard Mandarin at a fast pace. For ads, gaming promos and social media.",
+   "lang": "zh",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "advertisement",
+    "energetic",
+    "fast",
+    "gaming",
+    "clear",
+    "mandarin",
+    "wuxia"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "community",
+   "author": "454160421",
+   "audio": "https://platform.r2.fish.audio/task/457f07352b374ca8a6a2c355e53ab327.mp3",
+   "page": "https://voicecreator.pro/voices#46eab47fb803406fa49dbc6c60902e3e"
+  },
+  {
+   "id": "vcc-zh-game-dub",
+   "name": "Game dub (Mandarin)",
+   "role": "",
+   "title": "12-5-游戏配音-1",
+   "description": "A youthful and energetic male voice with a professional tone, for gaming content and tutorials in Mandarin.",
+   "lang": "zh",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "educational",
+    "social-media",
+    "energetic",
+    "professional",
+    "clear",
+    "gaming",
+    "mandarin"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "community",
+   "author": "马蒙",
+   "audio": "https://platform.r2.fish.audio/task/314ad8142b2946e2b844e565799415c1.mp3",
+   "page": "https://voicecreator.pro/voices#983d7a25b95b415baf3eb3af78dbaabf"
+  },
+  {
+   "id": "vcc-zh-666",
+   "name": "666 (Mandarin)",
+   "role": "",
+   "title": "666",
+   "description": "A youthful, energetic voice with an expressive, fast-paced delivery. Casual and animated.",
+   "lang": "zh",
+   "gender": "neutral",
+   "age": "young",
+   "tags": [
+    "social-media",
+    "energetic",
+    "fast",
+    "expressive",
+    "animated",
+    "mandarin",
+    "gaming"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "community",
+   "author": "manyurjy",
+   "audio": "https://platform.r2.fish.audio/task/8c2486bdf6264c18b124e8734c7e0f5d.mp3",
+   "page": "https://voicecreator.pro/voices#954a6f74ddf242318efaa4729dc01a93"
+  },
+  {
+   "id": "vcc-zh-game-commentary",
+   "name": "Game commentary (Mandarin)",
+   "role": "",
+   "title": "新游戏解说",
+   "description": "A high-energy, enthusiastic male voice with a fast-paced and confident delivery, announcer-like, in Mandarin.",
+   "lang": "zh",
+   "gender": "male",
+   "age": "middle-aged",
+   "tags": [
+    "advertisement",
+    "energetic",
+    "confident",
+    "fast",
+    "gaming",
+    "mandarin"
+   ],
+   "collections": [
+    "gaming"
+   ],
+   "origin": "community",
+   "author": "大嘴纪实",
+   "audio": "https://platform.r2.fish.audio/task/73b147b0d3e74ae997feffa9838d667f.mp3",
+   "page": "https://voicecreator.pro/voices#959b9a533d984b9a92af0c101a92118f"
+  },
+  {
+   "id": "vcc-ru-young-woman",
+   "name": "Young woman (Russian)",
+   "role": "",
+   "title": "Молодой Женский Голос",
+   "description": "A young woman's voice with clean diction, suited to youth and social topics.",
+   "lang": "ru",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "social-media",
+    "narration",
+    "clear",
+    "crisp",
+    "expressive",
+    "empathetic",
+    "confident",
+    "measured",
+    "smooth",
+    "storytelling",
+    "serious",
+    "professional",
+    "neutral-tone"
+   ],
+   "collections": [
+    "anime"
+   ],
+   "origin": "community",
+   "author": "Nasty Timoha",
+   "audio": "https://platform.r2.fish.audio/task/fcad32fc272c423b8764518506a209bc.mp3",
+   "page": "https://voicecreator.pro/voices#d567e990d9ad433892ed15ecfd70ce54"
+  },
+  {
+   "id": "vcc-es-voz-tierna",
+   "name": "Soft voice (Spanish)",
+   "role": "",
+   "title": "Vos tierna",
+   "description": "A soft, young, cheerful voice.",
+   "lang": "es",
+   "gender": "female",
+   "age": "young",
+   "tags": [
+    "soft",
+    "calm",
+    "social-media",
+    "cheerful",
+    "energetic",
+    "friendly",
+    "expressive",
+    "storytelling",
+    "spanish"
+   ],
+   "collections": [
+    "anime"
+   ],
+   "origin": "community",
+   "author": "Nicol Gimenez",
+   "audio": "https://platform.r2.fish.audio/task/3bd3a39b9fbf43efaeff85514e1970cb.mp3",
+   "page": "https://voicecreator.pro/voices#60525c84e0a142db9af4932408eca0cc"
+  }
+ ]
+}

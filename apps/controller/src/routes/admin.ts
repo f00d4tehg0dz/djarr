@@ -198,7 +198,8 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     // Talk channel: episodes and production.
     admin.get("/api/admin/talk/templates", async () => {
       const s = app.settings.get();
-      return { items: presetsFor(s.voice.engine, s.station.language) };
+      const clips = s.voice.engine === "chatterbox" ? await app.voice.libraryClips() : [];
+      return { items: presetsFor(s.voice.engine, s.station.language, clips) };
     });
     admin.get("/api/admin/talk/episodes", async () => ({
       producing: app.producer.producing,
@@ -349,6 +350,34 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       });
       if (!res.ok) return reply.code(res.status === 422 ? 400 : res.status).send({ error: await voiceError(res) });
       return await res.json();
+    });
+
+    // Custom voices: tagged voices that download into your own library.
+    admin.get("/api/admin/voices/catalog", async (_req, reply) => {
+      try {
+        const res = await app.fetchImpl(voiceUrl("/voices/catalog"), { signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return reply.code(424).send({ error: await voiceError(res) });
+        return await res.json();
+      } catch (err) {
+        return reply.code(424).send({ error: `Can't reach the voice service: ${(err as Error).message}` });
+      }
+    });
+
+    admin.post<{ Body: { ids?: string[]; community?: boolean; force?: boolean } }>("/api/admin/voices/catalog/import", async (req, reply) => {
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x) => typeof x === "string").slice(0, 500) : [];
+      try {
+        const res = await app.fetchImpl(voiceUrl("/voices/catalog/import"), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ids, community: req.body?.community === true, force: req.body?.force === true }),
+          // Fifty-odd short downloads; give a slow connection room.
+          signal: AbortSignal.timeout(300_000),
+        });
+        if (!res.ok) return reply.code(424).send({ error: await voiceError(res) });
+        return await res.json();
+      } catch (err) {
+        return reply.code(424).send({ error: `Can't reach the voice service: ${(err as Error).message}` });
+      }
     });
 
     admin.delete<{ Params: { name: string } }>("/api/admin/voices/clips/:name", async (req, reply) => {

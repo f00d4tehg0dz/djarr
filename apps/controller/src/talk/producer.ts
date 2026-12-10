@@ -11,6 +11,7 @@ import type { EpisodeRepo, Line, Manifest, ManifestItem } from "./episodes.js";
 import { callPrompt, introPrompt, outlinePrompt, outroPrompt, topicPrompt, type Caller } from "./prompts.js";
 import type { Character, ShowTemplate } from "./shows.js";
 import { joinClips } from "./wav.js";
+import { clipGender, rankClips, type LibraryClip } from "../voice-library.js";
 
 interface Logger {
   info(msg: string): void;
@@ -33,25 +34,43 @@ export const CHATTERBOX_CAST_POOL = [
 ];
 
 type Gender = "female" | "male";
-const genderOf = (voice: string): Gender | null => (/^[a-z][fm]_/.test(voice) ? (voice[1] === "f" ? "female" : "male") : null);
+const kokoroGender = (voice: string): Gender | null => (/^[a-z][fm]_/.test(voice) ? (voice[1] === "f" ? "female" : "male") : null);
 
 /**
  * Who speaks with which voice. Host and guest keep theirs; every caller gets
  * a voice of their own (matching their gender where we know it) that nobody
  * else on the episode uses, as long as the pool lasts.
+ *
+ * With Chatterbox and a show that lists voiceTags, clips from the voice
+ * library that match those tags come first: a science show gets the
+ * "educational" and "science explainer" voices for its callers, and for a
+ * guest who has no voice set.
  */
 export class Casting {
   private host: VoiceChoice;
   private guest: VoiceChoice;
+  /** Matching library clips first, then the engine's usual pool. */
+  private tiers: VoiceChoice[][];
   private pool: VoiceChoice[];
   private callers = new Map<number, { choice: VoiceChoice; speed: number }>();
+  private genders = new Map<string, Gender>();
   readonly fallback: VoiceChoice;
 
-  constructor(show: ShowTemplate, voice: Settings["voice"], pack: LanguagePack, private shuffle: (n: number) => number = (n) => Math.floor(Math.random() * n)) {
+  constructor(
+    show: ShowTemplate,
+    voice: Settings["voice"],
+    pack: LanguagePack,
+    private shuffle: (n: number) => number = (n) => Math.floor(Math.random() * n),
+    clips: LibraryClip[] = [],
+  ) {
     const base = chooseVoice(voice, pack);
     if (!base) throw new Error("The talk channel needs a voice. Choose a voice engine under Voice.");
     this.fallback = base;
     const engine = base.engine;
+    for (const c of clips) {
+      const g = clipGender(c);
+      if (g) this.genders.set(c.id, g);
+    }
     const own = (c: Character | null, d: VoiceChoice): VoiceChoice => {
       if (!c || !(c.voiceEngine || c.voice)) return d;
       const e = (c.voiceEngine || engine) as VoiceChoice["engine"];
@@ -61,15 +80,34 @@ export class Casting {
     };
     const names =
       engine === "tone" ? [] : engine === "chatterbox" ? CHATTERBOX_CAST_POOL : (pack.voicePool?.[engine] ?? []);
-    const pool = names.filter((v) => v !== base.voice).map((v) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice);
+    const as = (v: string) => ({ engine, voice: v, lang: pack.code }) as VoiceChoice;
+    const matched = engine === "chatterbox" ? rankClips(clips, show.voiceTags ?? [], pack.code).map((c) => as(c.id)) : [];
+    const usual = names.filter((v) => v !== base.voice).map(as);
+    const pool = [...matched, ...usual];
     this.host = own(show.host, base);
     // The guest's default is a pool voice of the other gender to the host, so they're easy to tell apart.
-    const hostGender = genderOf(this.host.voice);
-    const guestDefault = pool.find((v) => v.voice !== this.host.voice && hostGender && genderOf(v.voice) !== hostGender) ?? pool.find((v) => v.voice !== this.host.voice) ?? base;
+    const hostGender = this.genderOf(this.host.voice);
+    const guestDefault =
+      pool.find((v) => v.voice !== this.host.voice && hostGender && this.genderOf(v.voice) && this.genderOf(v.voice) !== hostGender) ??
+      pool.find((v) => v.voice !== this.host.voice) ??
+      base;
     this.guest = own(show.guest, guestDefault);
     const taken = new Set([this.host.voice, this.guest.voice]);
-    this.pool = pool.filter((v) => !taken.has(v.voice));
-    if (!this.pool.length) this.pool = pool.length ? pool : [base];
+    this.tiers = [matched, usual].map((t) => t.filter((v) => !taken.has(v.voice))).filter((t) => t.length);
+    this.pool = this.tiers.flat();
+    if (!this.pool.length) {
+      this.pool = pool.length ? pool : [base];
+      this.tiers = [this.pool];
+    }
+  }
+
+  private genderOf(voice: string): Gender | null {
+    return this.genders.get(voice) ?? kokoroGender(voice);
+  }
+
+  /** The voice the guest will use (for the console and tests). */
+  get guestVoice(): VoiceChoice {
+    return this.guest;
   }
 
   /** Every engine that will speak on this episode. */
@@ -79,13 +117,17 @@ export class Casting {
 
   /** Give each caller their own voice before recording. */
   castCallers(callers: { gender?: Gender | null }[]): void {
-    const free = [...this.pool];
-    for (let i = free.length - 1; i > 0; i--) {
-      const j = this.shuffle(i + 1);
-      [free[i], free[j]] = [free[j]!, free[i]!];
-    }
+    // Shuffle within each tier, so matching voices still come before the rest.
+    const free = this.tiers.flatMap((tier) => {
+      const t = [...tier];
+      for (let i = t.length - 1; i > 0; i--) {
+        const j = this.shuffle(i + 1);
+        [t[i], t[j]] = [t[j]!, t[i]!];
+      }
+      return t;
+    });
     callers.forEach((c, i) => {
-      let at = c.gender ? free.findIndex((v) => genderOf(v.voice) === c.gender) : -1;
+      let at = c.gender ? free.findIndex((v) => this.genderOf(v.voice) === c.gender) : -1;
       if (at < 0 && free.length) at = 0;
       const choice = at >= 0 ? free.splice(at, 1)[0]! : this.pool[i % this.pool.length]!;
       // Same voice as someone else on air? Nudge the pace so they sound different.
@@ -226,7 +268,9 @@ export class EpisodeProducer {
     try {
       const brain = this.deps.brain();
       if (!brain) throw new Error("The talk channel needs a brain (a language model). Set one up under Brain.");
-      const casting = new Casting(show, s.voice, pack);
+      // Imported clips carry tags; the show's voiceTags pick from them.
+      const library = s.voice.engine === "chatterbox" && show.voiceTags?.length ? await this.deps.voice.libraryClips() : [];
+      const casting = new Casting(show, s.voice, pack, undefined, library);
       const style = speechStyle(casting.engines(), pack.code);
 
       // 1. Plan the episode.
