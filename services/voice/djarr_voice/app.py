@@ -36,6 +36,8 @@ class SynthesizeBody(BaseModel):
     lang: str = "en"
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
     delivery: Literal["calm", "natural", "lively"] = "natural"
+    # False: fail with the reason rather than let Kokoro stand in for Chatterbox.
+    fallback: bool = True
     # Optional music bed (a WAV in the station-audio folder) mixed under the voice.
     bed: str | None = None
     bed_level_db: float = Field(default=-18.0, ge=-40.0, le=0.0)
@@ -66,12 +68,14 @@ async def synthesize(body: SynthesizeBody) -> Response:
     text = body.text if body.engine == "chatterbox" else strip_tags(body.text)
     if not text:
         raise HTTPException(400, "nothing to say")
-    req = SpeechRequest(text=text, voice=body.voice, lang=body.lang, speed=body.speed, delivery=body.delivery)
+    req = SpeechRequest(text=text, voice=body.voice, lang=body.lang, speed=body.speed, delivery=body.delivery, fallback=body.fallback)
     async with _gate:
         try:
             audio = await asyncio.to_thread(engine.synthesize, req)
         except ValueError as err:
             raise HTTPException(400, str(err)) from err
+        except _engines.ChatterboxUnavailable as err:
+            raise HTTPException(503, str(err)) from err
         except Exception as err:  # model download or inference failure
             logging.exception("synthesis failed")
             raise HTTPException(502, f"synthesis failed: {err}") from err

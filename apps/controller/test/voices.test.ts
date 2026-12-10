@@ -95,7 +95,7 @@ describe("voice library", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toBe("audio/wav");
     const synth = seen.find((x) => x.url === "POST /synthesize")!.body;
-    expect(synth).toMatchObject({ engine: "chatterbox", voice: "am_michael", delivery: "lively", lang: "en" });
+    expect(synth).toMatchObject({ engine: "chatterbox", voice: "am_michael", delivery: "lively", lang: "en", fallback: false });
     expect(synth.text.length).toBeGreaterThan(10);
   });
 

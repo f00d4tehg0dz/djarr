@@ -246,3 +246,31 @@ def test_other_engines_drop_pauses():
     from djarr_voice.engines import strip_tags
 
     assert strip_tags("Well. [pause] Okay [long pause] then [laugh] yes.") == "Well. Okay then yes."
+
+
+def test_preview_without_fallback_says_why_chatterbox_failed(tmp_path, monkeypatch):
+    import httpx
+
+    from djarr_voice import engines
+
+    monkeypatch.setattr(engines, "MODELS_DIR", tmp_path)
+    (tmp_path / "refs").mkdir()
+    (tmp_path / "refs" / "me.wav").write_bytes(b"MYVOICE")
+    cb = engines.ENGINES["chatterbox"]
+    monkeypatch.setattr(cb, "url", "http://chatterbox:8030")
+    monkeypatch.setattr(
+        engines.httpx,
+        "post",
+        lambda *a, **k: httpx.Response(502, json={"detail": "chatterbox failed: Audio prompt must be longer than 5 seconds!"}),
+    )
+    res = client.post("/synthesize", json={"text": "hi", "engine": "chatterbox", "voice": "me", "fallback": False})
+    assert res.status_code == 503
+    assert "longer than 5 seconds" in res.json()["detail"]
+
+    def down(*a, **k):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(engines.httpx, "post", down)
+    res = client.post("/synthesize", json={"text": "hi", "engine": "chatterbox", "voice": "me", "fallback": False})
+    assert res.status_code == 503
+    assert "Can't reach Chatterbox" in res.json()["detail"]

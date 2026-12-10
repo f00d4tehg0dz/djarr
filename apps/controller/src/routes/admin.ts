@@ -397,7 +397,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
         req.body?.text?.trim().slice(0, 400) ||
         `${fill(pack.phrases.ident, { station: s.station.name })} ${fill(pack.phrases.intro, { title: "Golden Hour", artist: "The Night Owls" })}`;
       try {
-        const audio = await app.voice.synthesize(text, { engine, voice, lang: pack.code }, s.voice.speed);
+        const audio = await app.voice.synthesize(text, { engine, voice, lang: pack.code }, s.voice.speed, { noFallback: engine === "chatterbox" });
         return reply.type("audio/wav").header("cache-control", "no-store").send(Buffer.from(audio));
       } catch (err) {
         return reply.code(424).send({ error: (err as Error).message });

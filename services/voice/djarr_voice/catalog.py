@@ -25,7 +25,8 @@ log = logging.getLogger("djarr.voice.catalog")
 CATALOG_FILE = Path(__file__).parent / "catalogs" / "voicecreator.json"
 ORIGINS = ("voicecreator", "community")
 # Chatterbox copies a voice best from 10 to 20 seconds of clean speech.
-MIN_SECONDS = 4.0
+# Chatterbox Turbo and Nano refuse a clip of 5 seconds or less.
+MIN_SECONDS = 6.0
 
 
 def load() -> dict:

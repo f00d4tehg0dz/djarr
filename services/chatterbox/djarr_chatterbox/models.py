@@ -161,6 +161,8 @@ class ChatterboxBackend:
         self._models: dict[str, object] = {}
         self._lock = threading.Lock()
         self._refs: dict[str, str] = {}
+        # Each model's own voice (conds.pt), kept so a clip never sticks to it.
+        self._own: dict[str, object] = {}
         self._refs_dir = Path(tempfile.mkdtemp(prefix="djarr-refs-"))
 
     def _which(self, lang: str) -> str:
@@ -187,6 +189,7 @@ class ChatterboxBackend:
             if load_on != self.device:
                 model = _to_device(model, self.device)
             self.sample_rate = model.sr
+            self._own[which] = getattr(model, "conds", None)
             self._models[which] = model
             return model
 
@@ -206,6 +209,10 @@ class ChatterboxBackend:
         which = self._which(lang)
         model = self._load(which)
         ref = self._ref_path(speech.reference) if speech.reference else None
+        if ref is None and self._own.get(which) is not None:
+            # generate() keeps the last clip's voice in model.conds; with no clip,
+            # go back to the model's own voice instead of whoever spoke last.
+            model.conds = self._own[which]
         exaggeration, cfg, temperature = DELIVERY.get(speech.delivery, DELIVERY["natural"])
         gap = np.zeros(int(self.sample_rate * GAP_SECONDS), dtype=np.float32)
         parts: list[np.ndarray] = []

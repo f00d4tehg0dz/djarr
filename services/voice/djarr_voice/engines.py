@@ -44,6 +44,13 @@ class SpeechRequest:
     speed: float = 1.0
     # How much life Chatterbox puts into it: calm | natural | lively. Other engines ignore it.
     delivery: str = "natural"
+    # False: if Chatterbox can't do it, say why instead of quietly using Kokoro.
+    # Previews use this, so you never audition Kokoro's stand-in by mistake.
+    fallback: bool = True
+
+
+class ChatterboxUnavailable(RuntimeError):
+    """Chatterbox couldn't read the line and the caller asked for no stand-in."""
 
 
 # Sound cues Chatterbox's English models perform ("[laugh]"). Every other
@@ -270,6 +277,7 @@ class ChatterboxEngine:
             return made.read_bytes()
 
     def synthesize(self, req: SpeechRequest) -> bytes:
+        problem = "CHATTERBOX_URL isn't set on the voice container, so Chatterbox isn't in use."
         if self.url:
             try:
                 # Chatterbox's own voice is a real recording that ships with the model: no clip needed.
@@ -289,9 +297,17 @@ class ChatterboxEngine:
                     self._up = (time.monotonic(), True)
                     return resp.content
                 log.warning("chatterbox answered %s: %s", resp.status_code, resp.text[:200])
+                try:
+                    detail = resp.json().get("detail")
+                except ValueError:
+                    detail = None
+                problem = f"Chatterbox answered {resp.status_code}: {detail or resp.text[:200]}"
             except httpx.HTTPError as err:
                 self._up = (time.monotonic(), False)
                 log.warning("chatterbox unreachable (%s), using kokoro", err)
+                problem = f"Can't reach Chatterbox at {self.url} ({err})."
+        if not req.fallback:
+            raise ChatterboxUnavailable(problem)
         if not self.kokoro.supports(req.lang):
             raise RuntimeError(f"chatterbox isn't reachable and kokoro does not speak {req.lang}")
         # A clip of your own is no use to Kokoro; it reads with its default voice instead.
@@ -409,8 +425,8 @@ def save_clip(name: str, audio: bytes) -> dict:
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
     seconds = len(samples) / rate
-    if seconds < 4:
-        raise ValueError("The clip is too short; use 5 to 20 seconds of clear speech.")
+    if seconds < 6:
+        raise ValueError("The clip is too short; use 6 to 20 seconds of clear speech.")
     samples = samples[: rate * REF_MAX_SECONDS]
     dest = MODELS_DIR / "refs" / f"{name}.wav"
     dest.parent.mkdir(parents=True, exist_ok=True)

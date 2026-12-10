@@ -30,12 +30,15 @@ describe("voice library tags", () => {
     expect(clipScore(LIBRARY[6]!, ["educational"])).toBe(0);
   });
 
-  it("ranks matching clips best first, same language winning ties", () => {
+  it("ranks matching clips best first, and only in the station's language", () => {
     const ranked = rankClips(LIBRARY, ["science", "educational", "explainer"], "en").map((c) => c.id);
     expect(ranked[0]).toBe("vc-oliver");
     expect(ranked).not.toContain("vc-rin");
     expect(ranked).not.toContain("my-own-clip");
-    expect(rankClips(LIBRARY, ["educational"], "es")[0]!.id).toBe("vcc-es-chica");
+    expect(ranked).not.toContain("vcc-es-chica");
+    expect(rankClips(LIBRARY, ["educational"], "es").map((c) => c.id)).toEqual(["vcc-es-chica"]);
+    // Your own clips have no language noted, so they're in for any station.
+    expect(rankClips([{ id: "mine", tags: ["educational"] }], ["educational"], "ja")[0]!.id).toBe("mine");
   });
 
   it("casts a science show's callers from the educational voices first", () => {
@@ -45,9 +48,11 @@ describe("voice library tags", () => {
     expect(casting.guestVoice.voice).toBe("vc-eleanor");
     casting.castCallers([{ gender: "male" }, { gender: "female" }, { gender: "male" }, { gender: "female" }, { gender: "male" }]);
     const voices = [0, 1, 2, 3, 4].map((i) => casting.for({ role: "caller", name: "x", text: "" }, i).choice.voice);
-    expect(voices.slice(0, 4).sort()).toEqual(["vc-arjun", "vc-linda", "vc-oliver", "vcc-es-chica"].sort());
-    // Out of matching men: back to the usual pool, never the anime girl.
+    expect(voices.slice(0, 3).sort()).toEqual(["vc-arjun", "vc-linda", "vc-oliver"].sort());
+    // Out of matching voices: back to the usual pool, never the anime girl or a Spanish voice on an English station.
+    expect(voices[3]).toMatch(/^[ab]f_/);
     expect(voices[4]).toMatch(/^[ab]m_/);
+    expect(voices).not.toContain("vcc-es-chica");
     expect(voices).not.toContain("vc-rin");
     expect(voices).not.toContain("vc-eleanor");
   });
@@ -59,6 +64,13 @@ describe("voice library tags", () => {
     const kokoro = new Casting(science.show, { ...chatterbox, engine: "kokoro" }, languagePack("en"), () => 0, LIBRARY);
     kokoro.castCallers([{ gender: "male" }]);
     expect(kokoro.for({ role: "caller", name: "x", text: "" }, 0).choice.voice).not.toMatch(/^vc/);
+  });
+
+  it("never puts a voice from another language in the gallery", () => {
+    for (const p of presetsFor("chatterbox", "en", LIBRARY)) {
+      expect(p.show.host.voice).not.toMatch(/^vcc-es/);
+      expect(p.show.guest?.voice ?? "").not.toMatch(/^vcc-es/);
+    }
   });
 
   it("gives gallery shows matching clips when they're installed", () => {

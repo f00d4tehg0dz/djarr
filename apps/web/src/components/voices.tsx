@@ -295,7 +295,7 @@ function ClipUpload({ admin, onSaved }: { admin: AdminApi; onSaved: (id: string)
           setMsg({ ok: true, text: "Saving…" });
           try {
             const { wav, seconds } = await clipFromAudio(file!);
-            if (seconds < 5) throw new Error("That's under 5 seconds; Chatterbox needs a bit more to go on.");
+            if (seconds < 6) throw new Error("That's under 6 seconds; Chatterbox needs a bit more to go on.");
             await admin.saveClip(id, wav);
             setMsg({ ok: true, text: `Saved "${id}" (${seconds}s) and put it on air.` });
             setName("");

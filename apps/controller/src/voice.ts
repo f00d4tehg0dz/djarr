@@ -57,7 +57,7 @@ export class VoiceClient {
     text: string,
     choice: VoiceChoice,
     speed: number,
-    opts?: { bed?: string; bedLevelDb?: number },
+    opts?: { bed?: string; bedLevelDb?: number; noFallback?: boolean },
   ): Promise<Uint8Array> {
     const res = await this.fetchImpl(`${this.baseUrl}/synthesize`, {
       method: "POST",
@@ -70,6 +70,8 @@ export class VoiceClient {
         speed,
         delivery: this.delivery(),
         ...(opts?.bed ? { bed: opts.bed, bed_level_db: opts.bedLevelDb ?? -18 } : {}),
+        // A preview should be the real thing or a clear error, never Kokoro standing in.
+        ...(opts?.noFallback ? { fallback: false } : {}),
       }),
       // Chatterbox on a CPU, or its first model download, can take a while.
       signal: AbortSignal.timeout(choice.engine === "chatterbox" ? 600_000 : 180_000),
