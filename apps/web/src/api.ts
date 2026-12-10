@@ -252,7 +252,20 @@ async function call<T>(path: string, init: RequestInit = {}, adminPassword?: str
   if (adminPassword) headers.authorization = `Bearer ${adminPassword}`;
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   const text = await res.text();
-  const body = text ? JSON.parse(text) : {};
+  let body: { error?: string } & Record<string, unknown> = {};
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Usually a proxy (Cloudflare, nginx) answering with its own HTML page.
+      throw new HttpError(
+        res.status,
+        res.ok
+          ? "The server sent back a web page instead of data. Is something in front of djarr rewriting /api?"
+          : `The server answered ${res.status} with a web page instead of data. A proxy in front of djarr probably replaced the real error; check the controller log.`,
+      );
+    }
+  }
   if (!res.ok) throw new HttpError(res.status, body.error ?? `Request failed (${res.status})`);
   return body as T;
 }

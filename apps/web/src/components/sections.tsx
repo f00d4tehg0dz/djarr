@@ -26,6 +26,14 @@ const PROVIDERS = [
   { value: "hosted", label: "djarr hosted brain (coming later)" },
   { value: "none", label: "No brain (simple links only)" },
 ];
+/** What to suggest in the Model box, and the tip under the test button. */
+const MODEL_TIPS: Record<string, { placeholder: string; tip: string }> = {
+  ollama: { placeholder: "qwen3:4b", tip: "Small models that work well: qwen3:4b, qwen3:1.7b, gemma3:4b." },
+  openai: { placeholder: "model name", tip: "Use the model name your server lists." },
+  anthropic: { placeholder: "claude-haiku-5-5", tip: "Haiku is plenty for radio links and costs the least. Newer Claude models pick their own creativity, so the temperature setting only affects older ones." },
+  gemini: { placeholder: "gemini model name", tip: "Flash models are plenty for radio links." },
+};
+
 const DEFAULT_URLS: Record<string, string> = {
   ollama: "http://ollama:11434",
   openai: "https://api.openai.com/v1",
@@ -119,13 +127,20 @@ export function BrainSection({ s, set, admin, saveFirst }: SectionProps) {
         label="Provider"
         value={p}
         options={PROVIDERS}
-        onChange={(provider) => set("brain", { provider, baseUrl: DEFAULT_URLS[provider] ?? s.brain.baseUrl })}
+        onChange={(provider) =>
+          set("brain", {
+            provider,
+            baseUrl: DEFAULT_URLS[provider] ?? s.brain.baseUrl,
+            // A qwen model name means nothing to Anthropic and vice versa.
+            ...(provider !== p && s.brain.model === MODEL_TIPS[p]?.placeholder ? { model: MODEL_TIPS[provider]?.placeholder ?? "" } : {}),
+          })
+        }
         hint={p === "hosted" ? "The hosted brain is planned as an optional subscription and isn't available yet." : undefined}
       />
       {p !== "none" && p !== "hosted" && (
         <>
           <div className="grid2">
-            <Text label="Model" value={s.brain.model} onChange={(model) => set("brain", { model })} placeholder="qwen3:4b" />
+            <Text label="Model" value={s.brain.model} onChange={(model) => set("brain", { model })} placeholder={MODEL_TIPS[p]?.placeholder} />
             {(p === "ollama" || p === "openai") && <Text label="Server URL" value={s.brain.baseUrl} onChange={(baseUrl) => set("brain", { baseUrl })} />}
             {p !== "ollama" && <Text label="API key" type="password" value={s.brain.apiKey} onChange={(apiKey) => set("brain", { apiKey })} />}
           </div>
@@ -152,7 +167,7 @@ export function BrainSection({ s, set, admin, saveFirst }: SectionProps) {
                 try {
                   await saveFirst?.();
                   const r = await admin.testBrain();
-                  setResult({ ok: true, text: `Replied “${r.reply}” in ${r.ms} ms` });
+                  setResult(r.ok ? { ok: true, text: `Replied “${r.reply}” in ${r.ms} ms` } : { ok: false, text: r.error ?? "The brain didn't answer." });
                 } catch (err) {
                   setResult({ ok: false, text: (err as Error).message });
                 }
@@ -162,7 +177,7 @@ export function BrainSection({ s, set, admin, saveFirst }: SectionProps) {
             </button>
             <span className={result?.ok ? "ok" : "bad"}>{result?.text}</span>
           </div>
-          <small className="muted">Small models that work well: qwen3:4b, qwen3:1.7b, gemma3:4b.</small>
+          {MODEL_TIPS[p] && <small className="muted">{MODEL_TIPS[p].tip}</small>}
         </>
       )}
     </>
@@ -228,8 +243,8 @@ function SourceTest({ admin, name, cfg }: { admin: AdminApi; name: string; cfg: 
         onClick={async () => {
           setMsg({ ok: true, text: "Connecting…" });
           try {
-            await admin.testSource(name, cfg);
-            setMsg({ ok: true, text: "Connected" });
+            const r = await admin.testSource(name, cfg);
+            setMsg(r.ok ? { ok: true, text: "Connected" } : { ok: false, text: r.error ?? "Couldn't connect" });
           } catch (err) {
             setMsg({ ok: false, text: (err as Error).message });
           }

@@ -55,7 +55,7 @@ The "brain" is the LLM that picks songs and writes what the DJ says.
 | --- | --- | --- | --- |
 | Ollama | `ollama` | `http://ollama:11434` | Default. Local. |
 | OpenAI-compatible | `openai` | e.g. `http://lmstudio:1234/v1` | LM Studio, llama.cpp, vLLM, OpenRouter, OpenAI |
-| Anthropic | `anthropic` | leave blank | Needs `BRAIN_API_KEY` |
+| Anthropic | `anthropic` | leave blank | Needs `BRAIN_API_KEY`. `claude-haiku-5-5` is plenty and cheapest. Newer Claude models ignore the temperature setting. |
 | Google Gemini | `gemini` | leave blank | Needs `BRAIN_API_KEY` |
 | None | `none` | | DJ uses short templated links, rotation picks the songs |
 

@@ -143,7 +143,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
         await app.library.test(name as "navidrome" | "jellyfin" | "plex", (req.body ?? {}) as Record<string, unknown>);
         return { ok: true };
       } catch (err) {
-        return reply.code(502).send({ ok: false, error: (err as Error).message });
+        return { ok: false, error: (err as Error).message };
       }
     });
 
@@ -333,10 +333,10 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
     admin.get("/api/admin/voices", async (_req, reply) => {
       try {
         const res = await app.fetchImpl(voiceUrl("/voices"), { signal: AbortSignal.timeout(10_000) });
-        if (!res.ok) return reply.code(502).send({ error: await voiceError(res) });
+        if (!res.ok) return reply.code(424).send({ error: await voiceError(res) });
         return await res.json();
       } catch (err) {
-        return reply.code(502).send({ error: `Can't reach the voice service: ${(err as Error).message}` });
+        return reply.code(424).send({ error: `Can't reach the voice service: ${(err as Error).message}` });
       }
     });
 
@@ -371,7 +371,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
         const audio = await app.voice.synthesize(text, { engine, voice, lang: pack.code }, s.voice.speed);
         return reply.type("audio/wav").header("cache-control", "no-store").send(Buffer.from(audio));
       } catch (err) {
-        return reply.code(502).send({ error: (err as Error).message });
+        return reply.code(424).send({ error: (err as Error).message });
       }
     });
 
@@ -383,9 +383,12 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       try {
         const started = Date.now();
         const text = await brain.complete([{ role: "user", content: "Say 'on air' and nothing else." }], { maxTokens: 20 });
+        if (!text.trim()) return { ok: false, error: "The brain answered, but with no words. Try again or pick another model." };
         return { ok: true, reply: text.trim(), ms: Date.now() - started };
       } catch (err) {
-        return reply.code(502).send({ ok: false, error: (err as Error).message });
+        // 200 on purpose: Cloudflare and some proxies swap a 502 body for their
+        // own HTML error page, and the console would only see "JSON.parse".
+        return { ok: false, error: (err as Error).message };
       }
     });
 
