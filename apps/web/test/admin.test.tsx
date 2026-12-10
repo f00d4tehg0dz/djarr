@@ -148,6 +148,24 @@ describe("admin console", () => {
     expect(await screen.findByText("Replied “on air” in 812 ms")).toBeInTheDocument();
   });
 
+  it("shows a readable brain error, even when a proxy sends a web page", async () => {
+    browserStubs();
+    let calls = 0;
+    controller(settings(), {
+      "POST /api/admin/brain/test": () =>
+        ++calls === 1
+          ? { ok: false, error: "Anthropic answered 401: invalid x-api-key Check the API key." }
+          : new Response("<html>Bad gateway</html>", { status: 502, headers: { "content-type": "text/html" } }),
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Brain" }));
+    await userEvent.click(screen.getByRole("button", { name: "Test the brain" }));
+    expect(await screen.findByText(/invalid x-api-key Check the API key/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Test the brain" }));
+    expect(await screen.findByText(/answered 502 with a web page instead of data/)).toBeInTheDocument();
+  });
+
   it("manages the AI music channel", async () => {
     browserStubs();
     const playlist = {

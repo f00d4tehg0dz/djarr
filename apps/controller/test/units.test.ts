@@ -85,6 +85,66 @@ describe("brain providers", () => {
     expect(calls[0]!.body.messages).toEqual([{ role: "user", content: "hello" }]);
   });
 
+  it("anthropic keeps temperature for older models only", async () => {
+    const { calls, fetchImpl } = capture();
+    await createBrain({ ...base, provider: "anthropic", baseUrl: "", model: "claude-3-5-haiku-latest" }, fetchImpl).complete(msgs, { maxTokens: 100 });
+    expect(calls[0]!.body.temperature).toBeDefined();
+    expect(calls[0]!.body.max_tokens).toBe(100);
+    expect(calls[0]!.body.output_config).toBeUndefined();
+  });
+
+  it("anthropic leaves sampling out for thinking models and skips thinking blocks", async () => {
+    const calls: any[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ content: [{ type: "thinking", thinking: "hmm" }, { type: "text", text: "on air" }], stop_reason: "end_turn" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const out = await createBrain({ ...base, provider: "anthropic", baseUrl: "", model: "claude-opus-5-5" }, fetchImpl).complete(msgs, { maxTokens: 20 });
+    expect(out).toBe("on air");
+    expect(calls[0].temperature).toBeUndefined();
+    expect(calls[0].max_tokens).toBeGreaterThan(1000);
+    expect(calls[0].output_config).toEqual({ effort: "low" });
+  });
+
+  it("anthropic retries without temperature when a model refuses it", async () => {
+    const calls: any[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      calls.push(body);
+      if ("temperature" in body) {
+        return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "temperature is not supported for this model" } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const out = await createBrain({ ...base, provider: "anthropic", baseUrl: "", model: "claude-new-thing" }, fetchImpl).complete(msgs);
+    expect(out).toBe("ok");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("anthropic errors read like a sentence", async () => {
+    const fetchImpl = (async () =>
+      new Response(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }), { status: 401 })) as unknown as typeof fetch;
+    await expect(createBrain({ ...base, provider: "anthropic", baseUrl: "" }, fetchImpl).complete(msgs)).rejects.toThrow(
+      "Anthropic answered 401: invalid x-api-key Check the API key.",
+    );
+  });
+
+  it("openai-compatible retries reasoning models without temperature", async () => {
+    const calls: any[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      calls.push(body);
+      if ("temperature" in body || "max_tokens" in body) {
+        return new Response(JSON.stringify({ error: { message: "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens'. temperature unsupported" } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: "fine" } }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const out = await createBrain({ ...base, provider: "openai", baseUrl: "http://x/v1" }, fetchImpl).complete(msgs, { maxTokens: 50 });
+    expect(out).toBe("fine");
+    expect(calls[1]).toMatchObject({ max_completion_tokens: 50 });
+    expect(calls[1].temperature).toBeUndefined();
+  });
+
   it("gemini maps roles and system instruction", async () => {
     const { calls, fetchImpl } = capture();
     const out = await createBrain({ ...base, provider: "gemini", baseUrl: "" }, fetchImpl).complete(msgs, { json: true });
