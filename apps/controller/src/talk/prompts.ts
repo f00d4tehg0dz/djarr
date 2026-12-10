@@ -87,8 +87,11 @@ export function callPrompt(show: ShowTemplate, pack: LanguagePack, caller: Calle
       `The host greets them by name and asks what's going on; the caller tells their story in their own voice, with a detail or two that makes it real.`,
       show.guest ? `${show.guest.name} asks a question or two and then offers clear, kind, practical perspective.` : `The host offers kind, practical perspective.`,
       `Let it breathe: some back-and-forth, a light moment, and a hopeful close where the caller says what they'll try. The host thanks them.`,
+      style.natural ? `${caller.name} is a bit nervous going on air, so they hesitate and pause more at the start and loosen up as the call goes on.` : "",
       `About 20 to 30 lines, 600 to 800 words in total. Speakers: "host", ${show.guest ? `"guest", ` : ""}"caller".`,
-    ].join("\n"),
+    ]
+      .filter(Boolean)
+      .join("\n"),
   };
 }
 

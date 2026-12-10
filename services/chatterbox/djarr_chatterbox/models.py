@@ -95,25 +95,124 @@ DELIVERY = {
 
 # Chatterbox has no pause control (it reads "…" as a comma), so djarr's
 # scripts mark real pauses and we cut the line there and add silence.
-PAUSES = {"pause": 0.5, "beat": 0.5, "long pause": 1.0, "long beat": 1.0}
-_PAUSE = re.compile(r"\[\s*(long pause|pause|long beat|beat)\s*\]", re.I)
+# CHATTERBOX_PAUSE_SCALE stretches or shrinks all of them (1.5 = half as long again).
+PAUSE_SCALE = max(0.0, float(os.environ.get("CHATTERBOX_PAUSE_SCALE", "1.0")))
+PAUSES = {
+    "short pause": 0.4,
+    "short beat": 0.4,
+    "pause": 0.8,
+    "beat": 0.8,
+    "long pause": 1.5,
+    "long beat": 1.5,
+}
+MAX_STACKED_PAUSE = 3.0
+_PAUSE = re.compile(r"\[\s*((?:short|long)\s+(?:pause|beat)|pause|beat)\s*\]", re.I)
 
 
 def split_pauses(text: str) -> list[tuple[str, float]]:
-    """Cut text at [pause]/[long pause]: (words, seconds of silence after them)."""
+    """Cut text at [short pause]/[pause]/[long pause]: (words, seconds of silence after them)."""
     out: list[tuple[str, float]] = []
     pieces = _PAUSE.split(text)
     # pieces = [text, tag, text, tag, text, ...]
     for i in range(0, len(pieces), 2):
         words = " ".join(pieces[i].split())
-        after = PAUSES[" ".join(pieces[i + 1].lower().split())] if i + 1 < len(pieces) else 0.0
+        after = PAUSES[" ".join(pieces[i + 1].lower().split())] * PAUSE_SCALE if i + 1 < len(pieces) else 0.0
         if words:
-            out.append((words, after))
+            out.append((words, round(after, 3)))
         elif out:
             # Two pauses in a row, or one straight after another: add them up, capped.
-            out[-1] = (out[-1][0], min(out[-1][1] + after, 2.0))
+            out[-1] = (out[-1][0], round(min(out[-1][1] + after, MAX_STACKED_PAUSE * max(PAUSE_SCALE, 1.0)), 3))
     if out:
         out[-1] = (out[-1][0], 0.0)  # trailing pause: the show adds its own gap between lines
+    return out
+
+
+# Fillers people stop around. When a script has one with no pause marker after
+# it (small models forget), we add the beat ourselves, so "Um, I don't know"
+# gets a real hesitation instead of being read straight through.
+#   hesitations: the "um"s; a short beat after them wherever they are
+#   thinking: "let me think"; a proper pause after them
+#   markers: "well", "so"; a short beat, but only when they start a sentence
+FILLERS: dict[str, dict[str, tuple[str, ...]]] = {
+    "en": {
+        "hesitations": ("um", "umm", "uh", "uhh", "uhm", "er", "erm", "hmm", "hm", "mm"),
+        "thinking": ("let me think", "let me see", "let's see", "how do i put this", "how do i say this", "what's the word", "where do i start", "where do i even start"),
+        "markers": ("well", "you know", "i mean"),
+    },
+    "es": {
+        "hesitations": ("eh", "ehh", "em", "mmm"),
+        "thinking": ("déjame pensar", "a ver", "cómo te lo digo", "cómo decirlo", "por dónde empiezo"),
+        "markers": ("este", "bueno", "pues", "o sea"),
+    },
+    "fr": {
+        "hesitations": ("euh", "heu", "hum", "bah", "ben"),
+        "thinking": ("laisse-moi réfléchir", "voyons", "comment dire", "comment te dire", "par où commencer"),
+        "markers": ("bon", "enfin", "tu vois", "tu sais"),
+    },
+    "pt": {
+        "hesitations": ("hum", "hmm", "éh", "ahn"),
+        "thinking": ("deixa eu pensar", "deixe-me pensar", "vamos ver", "como é que eu digo", "como dizer", "por onde começo"),
+        "markers": ("tipo", "bem", "olha", "quer dizer"),
+    },
+    "de": {
+        "hesitations": ("äh", "ähm", "öhm", "hm", "hmm", "em"),
+        "thinking": ("lass mich überlegen", "mal sehen", "wie sag ich das", "wie soll ich sagen", "wo fang ich an"),
+        "markers": ("naja", "na ja", "tja", "weißt du", "ich meine"),
+    },
+    "ja": {
+        "hesitations": ("えっと", "ええと", "えーと", "えー", "あの", "あのー", "その", "うーん", "んー"),
+        "thinking": ("なんて言うか", "何て言うか", "どう言えばいいか", "そうですね", "そうだなあ", "そうだな"),
+        "markers": ("まあ", "なんか"),
+    },
+}
+FILLER_BEATS = os.environ.get("CHATTERBOX_FILLER_BEATS", "on").lower() not in ("0", "off", "false", "no")
+MAX_FILLER_BEATS = 2
+# A filler only counts when something you'd pause on comes right after it.
+_AFTER = r"(?:\.\.\.|…|,|、|—|–|\.|。|\?|？)"
+_SENTENCE_END = re.compile(r"(?:^|[.!?。！？…]\s*)$")
+
+
+def _filler_pattern(words: tuple[str, ...]) -> re.Pattern:
+    alts = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+    # Not glued to a word on the left (so "also" isn't "so"), punctuation on the right.
+    return re.compile(rf"(?<![^\s,、。！？…「\"'¿¡.!?—–])({alts}){_AFTER}+(?!\s*\[)", re.I)
+
+
+_FILLER_RES = {
+    lang: {kind: _filler_pattern(words) for kind, words in kinds.items()} for lang, kinds in FILLERS.items()
+}
+_FILLER_START = {
+    lang: re.compile(
+        r"\s*(?:" + "|".join(re.escape(w) for kind in kinds.values() for w in sorted(kind, key=len, reverse=True)) + r")(?![\w'])",
+        re.I,
+    )
+    for lang, kinds in FILLERS.items()
+}
+
+
+def add_filler_beats(text: str, lang: str) -> str:
+    """Put a pause after fillers the script didn't already pause on."""
+    lang = base_lang(lang)
+    if not FILLER_BEATS or lang not in _FILLER_RES:
+        return text
+    found: list[tuple[int, str]] = []  # (end of the filler's punctuation, pause tag)
+    for kind, pattern in _FILLER_RES[lang].items():
+        for m in pattern.finditer(text):
+            if kind == "markers" and not _SENTENCE_END.search(text[: m.start()]):
+                continue
+            rest = text[m.end():]
+            # Nothing after it, or another filler straight after: the beat goes after the last one.
+            if not rest.strip() or _FILLER_START[lang].match(rest):
+                continue
+            found.append((m.end(), "pause" if kind == "thinking" else "short pause"))
+    # Overlaps ("let me think" also ends in a word): keep the stronger beat per spot.
+    by_spot: dict[int, str] = {}
+    for end, tag in found:
+        if by_spot.get(end) != "pause":
+            by_spot[end] = tag
+    out = text
+    for end, tag in sorted(by_spot.items())[:MAX_FILLER_BEATS][::-1]:
+        out = f"{out[:end]} [{tag}]{out[end:]}"
     return out
 
 

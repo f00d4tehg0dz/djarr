@@ -18,8 +18,8 @@ afterEach(async () => {
 describe("scripts written for chatterbox", () => {
   it("only turns on for chatterbox, and only allows sound cues in English", () => {
     expect(speechStyle(["kokoro"], "en")).toEqual({ natural: false, tags: false });
-    expect(speechStyle(["kokoro", "chatterbox"], "en-us")).toEqual({ natural: true, tags: true });
-    expect(speechStyle(["chatterbox"], "es")).toEqual({ natural: true, tags: false });
+    expect(speechStyle(["kokoro", "chatterbox"], "en-us")).toEqual({ natural: true, tags: true, lang: "en" });
+    expect(speechStyle(["chatterbox"], "es")).toEqual({ natural: true, tags: false, lang: "es" });
     expect(styleLines({ natural: false, tags: false })).toEqual([]);
     expect(styleLines({ natural: true, tags: false }).join("\n")).not.toContain("[laugh]");
     expect(styleLines({ natural: true, tags: true }).join("\n")).toContain("[laugh]");
@@ -37,6 +37,32 @@ describe("scripts written for chatterbox", () => {
     expect(sanitizeScript(raw, 50, { keepPauses: true })).toBe("Well. [pause] Here's the thing [long pause] it's fine. Okay. Yes. No.");
     expect(sanitizeScript("Ha [laugh] wait [pause] what?", 50, { keepTags: true, keepPauses: true })).toBe("Ha [laugh] wait [pause] what?");
     expect(sanitizeScript("Ha [laugh] wait [pause] what?", 50, { keepPauses: true })).toBe("Ha wait [pause] what?");
+  });
+
+  it("keeps [short pause] after fillers and tidies the spelling", () => {
+    expect(sanitizeScript("Um, [Short  Pause] I guess. [SHORT PAUSE]", 50, { keepPauses: true })).toBe("Um, [short pause] I guess.");
+    expect(sanitizeScript("Um, [short pause] I guess.", 50)).toBe("Um, I guess.");
+  });
+
+  it("asks for fillers with pauses after them, in the script's own language", () => {
+    const en = styleLines({ natural: true, tags: false, lang: "en" }).join("\n");
+    expect(en).toContain("[short pause]");
+    expect(en).toContain('"um"');
+    expect(en).toContain("let me think");
+    expect(en).toMatch(/callers hesitate the most/);
+    expect(en).toMatch(/at most one filler/);
+    const es = styleLines({ natural: true, tags: false, lang: "es" }).join("\n");
+    expect(es).toContain('"este"');
+    expect(es).not.toContain('"um"');
+    expect(styleLines({ natural: true, tags: false, lang: "ja" }).join("\n")).toContain("えっと");
+    expect(styleLines({ natural: true, tags: false, lang: "xx" }).join("\n")).toContain('"um"');
+  });
+
+  it("makes callers a bit nervous when Chatterbox reads them", () => {
+    const pack = languagePack("en");
+    const nervous = callPrompt(CALL_IN_SHOW, pack, { name: "Sam", age: 30, situation: "x" }, 1, 3, { natural: true, tags: false, lang: "en" });
+    expect(nervous.user).toMatch(/Sam is a bit nervous/);
+    expect(callPrompt(CALL_IN_SHOW, pack, { name: "Sam", age: 30, situation: "x" }, 1, 3).user).not.toMatch(/nervous/);
   });
 
   it("tells the brain how Chatterbox really reads punctuation and pauses", () => {
