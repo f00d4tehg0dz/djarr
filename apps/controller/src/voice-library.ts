@@ -43,13 +43,15 @@ export function clipScore(clip: LibraryClip, wanted: string[]): number {
 }
 
 /**
- * The clips that match, best first. Same-language clips win a tie, because a
- * reference clip's accent carries over into every language Chatterbox speaks.
+ * The clips that match, best first. Only clips in the station's language (or
+ * with no language noted, like your own recordings): a reference clip's
+ * accent carries over into everything Chatterbox says with it.
  */
 export function rankClips(clips: LibraryClip[], wanted: string[], lang: string): LibraryClip[] {
   const base = lang.toLowerCase().split("-")[0];
   return clips
-    .map((clip, i) => ({ clip, i, score: clipScore(clip, wanted) + (clip.lang === base ? 0.5 : 0) }))
+    .filter((clip) => !clip.lang || clip.lang.toLowerCase().split("-")[0] === base)
+    .map((clip, i) => ({ clip, i, score: clipScore(clip, wanted) }))
     .filter((x) => x.score >= 1)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .map((x) => x.clip);
