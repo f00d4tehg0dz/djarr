@@ -136,3 +136,18 @@ def test_gpu_files_reports_what_the_container_sees(tmp_path, monkeypatch):
 
     info = models.gpu_files()
     assert set(info) == {"dri", "render_ok"}
+
+
+def test_reference_stays_float32_under_numpy_2():
+    import numpy as np
+
+    from djarr_chatterbox.models import keep_float32
+
+    class Model:
+        def norm_loudness(self, wav, sr, target_lufs=-27):
+            return wav * np.float64(1.5)  # what pyloudnorm's gain does under numpy 2
+
+    m = keep_float32(Model())
+    out = m.norm_loudness(np.zeros(10, dtype=np.float32), 24000)
+    assert out.dtype == np.float32
+    assert keep_float32(m).norm_loudness is m.norm_loudness  # wraps once
