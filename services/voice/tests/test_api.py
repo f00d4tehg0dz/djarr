@@ -245,4 +245,4 @@ def test_engines_report_chatterbox_device(monkeypatch):
 def test_other_engines_drop_pauses():
     from djarr_voice.engines import strip_tags
 
-    assert strip_tags("Well. [pause] Okay [long pause] then [laugh] yes.") == "Well. Okay then yes."
+    assert strip_tags("Well. [pause] Okay [long pause] then [laugh] yes. Um, [short pause] no.") == "Well. Okay then yes. Um, no."
