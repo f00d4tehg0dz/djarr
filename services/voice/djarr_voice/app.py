@@ -53,6 +53,8 @@ def engines() -> dict:
     if chatterbox is not None:
         # False means lines go to Kokoro until the Chatterbox service is back.
         out["chatterbox"]["reachable"] = chatterbox.reachable()
+        # cpu, cuda or xpu, so the console can tell you if your GPU is in use.
+        out["chatterbox"]["device"] = getattr(chatterbox, "device", None)
     return out
 
 

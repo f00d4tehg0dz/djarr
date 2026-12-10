@@ -75,12 +75,26 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
     const name = "Chatterbox voice";
     const r = await reach(fetchImpl, `${config.VOICE_URL.replace(/\/$/, "")}/engines`);
     let up: boolean | undefined;
+    let device: string | undefined;
     try {
-      up = (JSON.parse(r.body) as { chatterbox?: { reachable?: boolean } }).chatterbox?.reachable;
+      const cb = (JSON.parse(r.body) as { chatterbox?: { reachable?: boolean; device?: string | null } }).chatterbox;
+      up = cb?.reachable;
+      device = cb?.device ?? undefined;
     } catch {
       up = undefined;
     }
-    if (up) return { id: "chatterbox", name, level: "ok", detail: "Chatterbox is up and reading the links." };
+    if (up) {
+      if (device === "cpu")
+        return {
+          id: "chatterbox",
+          name,
+          level: "ok",
+          detail: "Chatterbox is up, running on the CPU.",
+          fix: "Have an Intel Arc card? Use the djarr-chatterbox-xpu image with /dev/dri passed in. NVIDIA? Use the chatterbox-nvidia profile.",
+        };
+      const on = device === "xpu" ? " on the Intel Arc GPU" : device === "cuda" ? " on the NVIDIA GPU" : "";
+      return { id: "chatterbox", name, level: "ok", detail: `Chatterbox is up${on} and reading the links.` };
+    }
     return {
       id: "chatterbox",
       name,

@@ -42,3 +42,5 @@ ACE-Step needs a GPU (NVIDIA, or Intel Arc with the `djarr-acestep-xpu` image). 
 ## Chatterbox on TrueNAS
 
 The YAML has a commented out `chatterbox` service, one for CPU and one for Intel Arc. Uncomment one, update the app, then pick **Chatterbox** under Admin → Voice. English runs fine on the CPU one. If you're running other languages, use the GPU. It shares the `models` dataset with the voice container, so there's nothing new to make.
+
+If you've got an Arc card, use the Intel block (image `djarr-chatterbox-xpu`). The `devices: - /dev/dri:/dev/dri` line is the whole GPU passthrough for Intel; TrueNAS's GPU setting under Apps is for NVIDIA drivers, so you don't need it. The CPU image never touches the GPU even if one's there. The system check in the console tells you which one you're on ("Chatterbox is up on the Intel Arc GPU" vs "running on the CPU"). Kokoro and Piper always run on the CPU, and the brain runs wherever your Ollama app runs.

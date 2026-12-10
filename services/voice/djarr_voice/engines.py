@@ -223,6 +223,8 @@ class ChatterboxEngine:
         self.kokoro = kokoro
         self._lock = threading.Lock()
         self._up: tuple[float, bool] = (0.0, False)
+        # What the Chatterbox service said it runs on: cpu, cuda or xpu.
+        self.device: str | None = None
 
     def available(self) -> bool:
         return bool(self.url) or self.kokoro.available()
@@ -234,7 +236,13 @@ class ChatterboxEngine:
         if time.monotonic() - checked < 30:
             return up
         try:
-            up = httpx.get(f"{self.url}/health", timeout=3).status_code == 200
+            res = httpx.get(f"{self.url}/health", timeout=3)
+            up = res.status_code == 200
+            if up:
+                try:
+                    self.device = res.json().get("device")
+                except ValueError:
+                    self.device = None
         except httpx.HTTPError:
             up = False
         self._up = (time.monotonic(), up)

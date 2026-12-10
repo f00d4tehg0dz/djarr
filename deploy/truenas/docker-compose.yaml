@@ -95,7 +95,10 @@ services:
   #   volumes:
   #     - /mnt/tank/apps/djarr/models:/models
   #
-  # Intel Arc (A-series, B570, B580). Pass the GPU through to apps first.
+  # Intel Arc (A-series, B570, B580). The devices: line IS the GPU
+  # passthrough; there's no TrueNAS GPU setting to tick for Intel (that one is
+  # for NVIDIA drivers). Just don't isolate the Arc for VMs under System >
+  # Advanced. Use this block INSTEAD of the CPU one above, not both.
   # chatterbox:
   #   image: ghcr.io/f00d4tehg0dz/djarr-chatterbox-xpu:latest
   #   restart: unless-stopped
@@ -115,8 +118,8 @@ services:
   # that matches your GPU and remove its # signs (only one of them). The console
   # already looks for it at http://acestep:8001. No GPU? Leave both commented out.
   #
-  # Intel Arc (A-series, B570, B580). Pass the GPU through to apps first
-  # (Apps > Configuration > Settings > GPU).
+  # Intel Arc (A-series, B570, B580). The devices: line passes the GPU in,
+  # same as the Arc Chatterbox block. Both can share one card.
   # acestep:
   #   image: ghcr.io/f00d4tehg0dz/djarr-acestep-xpu:latest
   #   restart: unless-stopped

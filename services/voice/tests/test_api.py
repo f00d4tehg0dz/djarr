@@ -221,3 +221,22 @@ def test_chatterbox_own_voice_needs_no_clip(tmp_path, monkeypatch):
     monkeypatch.setattr(engines.httpx, "post", lambda url, json, timeout: sent.update(json) or httpx.Response(200, content=b"OK"))
     assert cb.synthesize(engines.SpeechRequest(text="hi", voice="chatterbox-own", lang="en")) == b"OK"
     assert sent["reference"] is None
+
+
+def test_engines_report_chatterbox_device(monkeypatch):
+    from djarr_voice import engines
+
+    cb = engines.ENGINES["chatterbox"]
+    monkeypatch.setattr(cb, "url", "http://chatterbox:8030")
+    monkeypatch.setattr(cb, "_up", (0.0, False))
+
+    class Res:
+        status_code = 200
+
+        def json(self):
+            return {"ok": True, "device": "xpu"}
+
+    monkeypatch.setattr(engines.httpx, "get", lambda *a, **k: Res())
+    body = client.get("/engines").json()
+    assert body["chatterbox"]["reachable"] is True
+    assert body["chatterbox"]["device"] == "xpu"
