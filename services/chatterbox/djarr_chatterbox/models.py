@@ -93,6 +93,30 @@ DELIVERY = {
 }
 
 
+# Chatterbox has no pause control (it reads "…" as a comma), so djarr's
+# scripts mark real pauses and we cut the line there and add silence.
+PAUSES = {"pause": 0.5, "beat": 0.5, "long pause": 1.0, "long beat": 1.0}
+_PAUSE = re.compile(r"\[\s*(long pause|pause|long beat|beat)\s*\]", re.I)
+
+
+def split_pauses(text: str) -> list[tuple[str, float]]:
+    """Cut text at [pause]/[long pause]: (words, seconds of silence after them)."""
+    out: list[tuple[str, float]] = []
+    pieces = _PAUSE.split(text)
+    # pieces = [text, tag, text, tag, text, ...]
+    for i in range(0, len(pieces), 2):
+        words = " ".join(pieces[i].split())
+        after = PAUSES[" ".join(pieces[i + 1].lower().split())] if i + 1 < len(pieces) else 0.0
+        if words:
+            out.append((words, after))
+        elif out:
+            # Two pauses in a row, or one straight after another: add them up, capped.
+            out[-1] = (out[-1][0], min(out[-1][1] + after, 2.0))
+    if out:
+        out[-1] = (out[-1][0], 0.0)  # trailing pause: the show adds its own gap between lines
+    return out
+
+
 def clean_tags(text: str, keep: bool) -> str:
     """Keep known sound cues (lowercased) for models that perform them; drop all others."""
 
@@ -183,28 +207,33 @@ class ChatterboxBackend:
         model = self._load(which)
         ref = self._ref_path(speech.reference) if speech.reference else None
         exaggeration, cfg, temperature = DELIVERY.get(speech.delivery, DELIVERY["natural"])
-        text = clean_tags(speech.text, keep=which != "multilingual")
         gap = np.zeros(int(self.sample_rate * GAP_SECONDS), dtype=np.float32)
         parts: list[np.ndarray] = []
-        for i, chunk in enumerate(split_text(text)):
-            # The reference only needs reading once per request.
-            prompt = ref if i == 0 else None
-            if which == "multilingual":
-                wav = model.generate(
-                    chunk,
-                    language_id=lang,
-                    audio_prompt_path=prompt,
-                    exaggeration=exaggeration,
-                    # A voice from another language carries its accent over; less
-                    # guidance keeps the target language's own sound.
-                    cfg_weight=cfg if lang == "en" else min(cfg, 0.3),
-                    temperature=temperature,
-                )
-            else:
-                wav = model.generate(chunk, audio_prompt_path=prompt, temperature=temperature)
-            if parts:
-                parts.append(gap)
-            parts.append(wav.squeeze(0).numpy().astype(np.float32))
+        first = True
+        for words, pause in split_pauses(speech.text):
+            text = clean_tags(words, keep=which != "multilingual")
+            for chunk in split_text(text):
+                # The reference only needs reading once per request.
+                prompt = ref if first else None
+                first = False
+                if which == "multilingual":
+                    wav = model.generate(
+                        chunk,
+                        language_id=lang,
+                        audio_prompt_path=prompt,
+                        exaggeration=exaggeration,
+                        # A voice from another language carries its accent over; less
+                        # guidance keeps the target language's own sound.
+                        cfg_weight=cfg if lang == "en" else min(cfg, 0.3),
+                        temperature=temperature,
+                    )
+                else:
+                    wav = model.generate(chunk, audio_prompt_path=prompt, temperature=temperature)
+                if parts and parts[-1] is not gap and parts[-1].any():
+                    parts.append(gap)
+                parts.append(wav.squeeze(0).numpy().astype(np.float32))
+            if pause and parts:
+                parts.append(np.zeros(int(self.sample_rate * pause), dtype=np.float32))
         return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
 
     def status(self) -> dict:
@@ -229,9 +258,14 @@ class FakeBackend:
         if base_lang(speech.lang) not in LANGUAGES:
             raise ValueError(f"chatterbox does not speak {speech.lang}")
         self.calls.append(speech)
-        seconds = min(0.3 + len(speech.text) / 30.0, 8.0)
-        t = np.arange(int(self.sample_rate * seconds)) / self.sample_rate
-        return (0.2 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+        parts: list[np.ndarray] = []
+        for words, pause in split_pauses(speech.text) or [("", 0.0)]:
+            seconds = min(0.3 + len(words) / 30.0, 8.0)
+            t = np.arange(int(self.sample_rate * seconds)) / self.sample_rate
+            parts.append((0.2 * np.sin(2 * np.pi * 440 * t)).astype(np.float32))
+            if pause:
+                parts.append(np.zeros(int(self.sample_rate * pause), dtype=np.float32))
+        return np.concatenate(parts)
 
     def status(self) -> dict:
         return {"device": "fake", "english": "fake", "multilingual": "fake", "loaded": [], "languages": sorted(LANGUAGES)}

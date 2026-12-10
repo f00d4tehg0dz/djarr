@@ -240,3 +240,9 @@ def test_engines_report_chatterbox_device(monkeypatch):
     body = client.get("/engines").json()
     assert body["chatterbox"]["reachable"] is True
     assert body["chatterbox"]["device"] == "xpu"
+
+
+def test_other_engines_drop_pauses():
+    from djarr_voice.engines import strip_tags
+
+    assert strip_tags("Well. [pause] Okay [long pause] then [laugh] yes.") == "Well. Okay then yes."
