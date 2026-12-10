@@ -89,6 +89,7 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
         guest: raw.guest ? { name: raw.guest.name, description: raw.guest.description ?? "", voiceEngine: raw.guest.voiceEngine ?? "", voice: raw.guest.voice ?? "" } : null,
         musicBreaks: raw.musicBreaks ?? true,
         songsPerBreak: raw.songsPerBreak ?? null,
+        voiceTags: raw.voiceTags ?? [],
         disclaimer: raw.disclaimer ?? true,
       });
       setPasting(null);
@@ -230,6 +231,17 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
           <CharacterFields label="Host" c={show.host} voicePick={voicePick} onChange={(host) => updateShow(i, { host })} />
           <Check label="Second voice (resident expert or co-host)" value={show.guest !== null} onChange={(on) => updateShow(i, { guest: on ? { name: "Guest", description: "", voiceEngine: "", voice: "" } : null })} />
           {show.guest && <CharacterFields label="Second voice" c={show.guest} voicePick={voicePick} onChange={(guest) => updateShow(i, { guest })} />}
+          <ListField
+            label="Voice styles (comma-separated)"
+            value={show.voiceTags ?? []}
+            onChange={(voiceTags) => updateShow(i, { voiceTags })}
+            placeholder="e.g. educational, science, explainer"
+            hint={
+              (library?.clips ?? []).some((c) => c.tags?.length)
+                ? "With Chatterbox, callers (and a second voice left on the default) get library voices with these tags first."
+                : "With Chatterbox, callers get library voices with these tags first. Import the Voice Creator voices under Voice to get tagged ones."
+            }
+          />
           <Select
             label="Music between segments"
             value={!show.musicBreaks ? "none" : show.songsPerBreak === null ? "fill" : String(show.songsPerBreak)}
@@ -276,7 +288,7 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
         <button
           style={{ flex: "0 0 auto" }}
           onClick={() =>
-            addShow({ id: "new-show", title: "New show", format: "conversation", premise: "", durationMinutes: 60, segments: 4, topics: [], host: { name: "Host", description: "", voiceEngine: "", voice: "" }, guest: null, musicBreaks: true, songsPerBreak: null, disclaimer: true })
+            addShow({ id: "new-show", title: "New show", format: "conversation", premise: "", durationMinutes: 60, segments: 4, topics: [], host: { name: "Host", description: "", voiceEngine: "", voice: "" }, guest: null, musicBreaks: true, songsPerBreak: null, voiceTags: [], disclaimer: true })
           }
         >
           Start from scratch
@@ -305,7 +317,7 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
               </div>
               {(() => {
                 const ready = withVoices(p, s.voice.engine, s.station.language);
-                const v = (id: string) => library?.kokoro.find((x) => x.id === id)?.name ?? id;
+                const v = (id: string) => [...(library?.kokoro ?? []), ...(library?.clips ?? [])].find((x) => x.id === id)?.name ?? id;
                 return (
                   <>
                     {ready.host.voice && (

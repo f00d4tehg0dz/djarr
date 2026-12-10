@@ -38,6 +38,12 @@ export const ShowTemplate = z.object({
    * talk-heavy (and finish early; the channel carries on after).
    */
   songsPerBreak: z.number().int().min(0).max(10).nullable().default(null),
+  /**
+   * Kinds of voice the show wants from the voice library ("educational",
+   * "science", "documentary"...). With Chatterbox, callers and any cast
+   * member without a voice of their own get matching clips first.
+   */
+  voiceTags: z.array(z.string().min(1).max(40)).max(12).default([]),
   /** Speak the station language's "this is entertainment, not advice" line at the top and bottom. */
   disclaimer: z.boolean().default(true),
 });
@@ -83,5 +89,6 @@ export const CALL_IN_SHOW: ShowTemplate = {
   },
   musicBreaks: true,
   songsPerBreak: null,
+  voiceTags: ["calm", "warm", "conversational"],
   disclaimer: true,
 };

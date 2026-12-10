@@ -1,4 +1,5 @@
 import { CALL_IN_SHOW, type Character, type ShowTemplate } from "./shows.js";
+import { clipGender, rankClips, type LibraryClip } from "../voice-library.js";
 
 /** A ready-made show you can add in one click, then tweak. */
 export interface ShowPreset {
@@ -10,6 +11,7 @@ export interface ShowPreset {
   /**
    * Voices picked to suit the cast (Kokoro voice ids). With Chatterbox they're
    * the voices it copies, in any language; with Kokoro they're English only.
+   * Imported library clips that match the show's voiceTags take over when present.
    */
   voices: { host: string; guest?: string };
 }
@@ -44,6 +46,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Mara", "Endlessly curious, optimistic, full of odd facts and stories from her night job at a bakery."),
       musicBreaks: true,
       songsPerBreak: 1,
+      voiceTags: ["conversational", "friendly", "warm"],
       disclaimer: true,
     },
     voices: { host: "am_eric", guest: "af_bella" },
@@ -65,6 +68,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Dr. Ines Navarro", "A fictional physicist: clear, patient, fond of simple analogies, careful to say when science isn't settled."),
       musicBreaks: true,
       songsPerBreak: 2,
+      voiceTags: ["science", "educational", "explainer", "teacher"],
       disclaimer: true,
     },
     voices: { host: "bm_lewis", guest: "bf_alice" },
@@ -86,6 +90,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Bernie", "Runs a dusty record shop, has heard everything, opinionated but generous, dry humour."),
       musicBreaks: true,
       songsPerBreak: null,
+      voiceTags: ["conversational", "storytelling", "warm"],
       disclaimer: false,
     },
     voices: { host: "af_sarah", guest: "bm_george" },
@@ -107,6 +112,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Hettie", "A fictional handywoman with forty years on the job: practical, safety-first, gently teasing."),
       musicBreaks: true,
       songsPerBreak: 2,
+      voiceTags: ["conversational", "friendly", "clear"],
       disclaimer: true,
     },
     voices: { host: "am_liam", guest: "bf_lily" },
@@ -128,6 +134,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Chef Arlo", "A fictional chef: unfussy, encouraging, loves a shortcut, hates waste."),
       musicBreaks: true,
       songsPerBreak: 2,
+      voiceTags: ["conversational", "warm", "cheerful"],
       disclaimer: true,
     },
     voices: { host: "af_heart", guest: "am_adam" },
@@ -149,6 +156,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Tobi", "Easily spooked, funny, asks the questions the audience is thinking."),
       musicBreaks: true,
       songsPerBreak: 1,
+      voiceTags: ["storytelling", "narration", "mysterious", "deep"],
       disclaimer: true,
     },
     voices: { host: "bf_isabella", guest: "am_puck" },
@@ -170,6 +178,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Professor Abe Lund", "A fictional linguist: warm, precise, delighted by exceptions."),
       musicBreaks: true,
       songsPerBreak: 1,
+      voiceTags: ["educational", "teacher", "storytelling"],
       disclaimer: false,
     },
     voices: { host: "af_kore", guest: "bm_fable" },
@@ -191,6 +200,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Coach Dani", "A fictional retired coach: calm, tactical, loves explaining why things work."),
       musicBreaks: true,
       songsPerBreak: 2,
+      voiceTags: ["announcer", "energetic", "conversational"],
       disclaimer: false,
     },
     voices: { host: "am_onyx", guest: "af_river" },
@@ -215,6 +225,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Rosie", "The younger sibling: quick, sarcastic, keeps the call on track, loves to point out Vin's past repair disasters."),
       musicBreaks: true,
       songsPerBreak: 1,
+      voiceTags: ["conversational", "energetic", "friendly"],
       disclaimer: true,
     },
     voices: { host: "am_fenrir", guest: "af_sky" },
@@ -239,6 +250,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: cast("Dr. Lena Park", "A fictional physician: warm, matter-of-fact, unshockable, explains things plainly, and says clearly when someone should see their own doctor."),
       musicBreaks: true,
       songsPerBreak: 1,
+      voiceTags: ["conversational", "warm", "intimate"],
       disclaimer: true,
     },
     voices: { host: "am_echo", guest: "af_nova" },
@@ -260,6 +272,7 @@ export const SHOW_PRESETS: ShowPreset[] = [
       guest: null,
       musicBreaks: true,
       songsPerBreak: null,
+      voiceTags: ["calm", "narration", "warm", "smooth"],
       disclaimer: false,
     },
     voices: { host: "bm_daniel" },
@@ -269,17 +282,33 @@ export const SHOW_PRESETS: ShowPreset[] = [
 /**
  * The gallery as the console sees it: with Chatterbox (or Kokoro on an
  * English station) the cast comes with their recommended voices already set.
+ * With Chatterbox and imported library clips that suit the show's voiceTags,
+ * the cast gets those instead (same gender as the recommended voice).
  */
-export function presetsFor(engine: string, language: string): ShowPreset[] {
+export function presetsFor(engine: string, language: string, clips: LibraryClip[] = []): ShowPreset[] {
   const english = language.toLowerCase().split("-")[0] === "en";
   const use = engine === "chatterbox" ? "chatterbox" : engine === "kokoro" && english ? "kokoro" : null;
   if (!use) return SHOW_PRESETS;
-  return SHOW_PRESETS.map((p) => ({
-    ...p,
-    show: {
-      ...p.show,
-      host: { ...p.show.host, voiceEngine: use, voice: p.voices.host },
-      guest: p.show.guest && p.voices.guest ? { ...p.show.guest, voiceEngine: use, voice: p.voices.guest } : p.show.guest,
-    },
-  }));
+  return SHOW_PRESETS.map((p) => {
+    let host = p.voices.host;
+    let guest = p.voices.guest;
+    if (use === "chatterbox" && clips.length) {
+      const ranked = rankClips(clips, p.show.voiceTags, language);
+      const pick = (kokoro: string, not?: string) => {
+        const want = kokoro[1] === "f" ? "female" : "male";
+        return ranked.find((c) => c.id !== not && clipGender(c) === want)?.id;
+      };
+      host = pick(p.voices.host) ?? host;
+      if (guest) guest = pick(guest, host) ?? guest;
+    }
+    return {
+      ...p,
+      voices: { host, ...(guest ? { guest } : {}) },
+      show: {
+        ...p.show,
+        host: { ...p.show.host, voiceEngine: use, voice: host },
+        guest: p.show.guest && guest ? { ...p.show.guest, voiceEngine: use, voice: guest } : p.show.guest,
+      },
+    };
+  });
 }

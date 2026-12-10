@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import logging
 import os
 import re
@@ -368,9 +369,29 @@ def list_voices() -> dict:
                     seconds = round(w.getnframes() / w.getframerate(), 1)
             except (wave.Error, EOFError):
                 continue
-            refs.append({"id": f.stem, "name": f.stem.replace("-", " ").replace("_", " ").title(), "seconds": seconds, "kind": "clip"})
+            clip = {"id": f.stem, "name": f.stem.replace("-", " ").replace("_", " ").title(), "seconds": seconds, "kind": "clip"}
+            meta = clip_meta(f.stem)
+            if meta:
+                # Imported voices carry a name, language, gender, age and tags for casting.
+                clip.update({k: meta[k] for k in CLIP_META_KEYS if meta.get(k) not in (None, "", [])})
+            refs.append(clip)
     builtin = {"id": BUILTIN_VOICE, "name": "Chatterbox's own voice", "kind": "builtin"}
     return {"kokoro": [kokoro_voice_info(v) for v in KOKORO_VOICES], "clips": refs, "builtin": [builtin]}
+
+
+CLIP_META_KEYS = ("name", "role", "description", "lang", "gender", "age", "tags", "origin", "author", "source", "page")
+
+
+def clip_meta(stem: str) -> dict:
+    """The name, language and tags kept next to a clip (refs/<name>.json), if any."""
+    path = MODELS_DIR / "refs" / f"{stem}.json"
+    if not path.exists():
+        return {}
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
 
 
 def save_clip(name: str, audio: bytes) -> dict:
@@ -394,6 +415,8 @@ def save_clip(name: str, audio: bytes) -> dict:
     dest = MODELS_DIR / "refs" / f"{name}.wav"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(float_to_wav(samples, rate))
+    # A clip of your own replaces whatever an import said about this name.
+    dest.with_suffix(".json").unlink(missing_ok=True)
     return {"id": name, "seconds": round(len(samples) / rate, 1)}
 
 
@@ -404,4 +427,5 @@ def delete_clip(name: str) -> bool:
     if not path.exists():
         return False
     path.unlink()
+    (MODELS_DIR / "refs" / f"{name}.json").unlink(missing_ok=True)
     return True

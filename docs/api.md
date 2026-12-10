@@ -239,7 +239,9 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | `GET /api/admin/voices` | The voice library: `{ kokoro: [...], clips: [...], builtin: [...] }`. Each voice has `id`, `name`, `kind`, and for Kokoro voices `lang`, `accent` and `gender`. |
 | `POST /api/admin/voices/preview` | Hear a voice. Body `{ "engine": "chatterbox", "voice": "am_michael", "text": "optional line" }`. Returns a WAV. Leave both out for the station's own voice. |
 | `PUT /api/admin/voices/clips/:name` | Save your own reference clip for Chatterbox. Body `{ "audio": "<base64 WAV>" }`, 5 to 20 seconds of clear speech. Only use a voice you have the right to use. |
-| `DELETE /api/admin/voices/clips/:name` | Delete a clip |
+| `DELETE /api/admin/voices/clips/:name` | Delete a clip (and its tags, if it was imported) |
+| `GET /api/admin/voices/catalog` | The Voice Creator voices djarr knows about: `{ voices: [{ id, name, role, lang, gender, age, tags, origin, author, installed }], skipped }`. `origin` is `voicecreator` (their own voices) or `community`. |
+| `POST /api/admin/voices/catalog/import` | Download them into the library. Body `{ "ids": [...], "community": false }`; leave `ids` out for all of them. Returns `{ imported, already, failed }`. Imported clips show up in `GET /api/admin/voices` with `role`, `lang`, `gender`, `age` and `tags`. |
 
 ### Brain and usage
 
@@ -267,7 +269,7 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | `GET /api/admin/talk/episodes` | The last 50 episodes with status and progress, plus what's being made and what's airing |
 | `GET /api/admin/talk/episodes/:id` | One episode with its full transcript |
 | `POST /api/admin/talk/produce` | Make an episode now. Body `{ "showId": "talk-it-out", "air": false }`. With `air: true` it goes on air by itself once ready. `202` with the new id. Needs a brain. |
-| `GET /api/admin/talk/templates` | The show template gallery: `{ items: [{ blurb, mix, show, voices }] }`. `voices` is `{ host, guest }`, the recommended Kokoro voice ids for the cast (Chatterbox copies them). |
+| `GET /api/admin/talk/templates` | The show template gallery: `{ items: [{ blurb, mix, show, voices }] }`. `voices` is `{ host, guest }`, the recommended Kokoro voice ids for the cast (Chatterbox copies them). With Chatterbox and imported library clips that fit the show's `voiceTags`, those clip ids come back instead. |
 | `POST /api/admin/talk/episodes/:id/air` | Put a ready episode on air now |
 | `DELETE /api/admin/talk/episodes/:id` | Delete an episode and its audio. `409` if it's being made or on air. |
 

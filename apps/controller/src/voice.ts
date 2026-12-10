@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { LanguagePack } from "./i18n.js";
 import type { Settings } from "./settings.js";
+import type { LibraryClip } from "./voice-library.js";
 
 export interface VoiceChoice {
   engine: "piper" | "kokoro" | "chatterbox" | "tone";
@@ -75,6 +76,18 @@ export class VoiceClient {
     });
     if (!res.ok) throw new Error(`voice answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return new Uint8Array(await res.arrayBuffer());
+  }
+
+  /** The clips in the voice library (with their tags, if imported). Empty if the voice service is away. */
+  async libraryClips(): Promise<LibraryClip[]> {
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}/voices`, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { clips?: LibraryClip[] };
+      return Array.isArray(body.clips) ? body.clips : [];
+    } catch {
+      return [];
+    }
   }
 
   /** Delete clips older than maxAgeMs; they have long since aired. */

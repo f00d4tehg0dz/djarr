@@ -108,6 +108,28 @@ def put_clip(name: str, body: ClipBody) -> dict:
         raise HTTPException(400, str(err)) from err
 
 
+class CatalogImport(BaseModel):
+    # Leave ids empty to import every voice from the chosen origins.
+    ids: list[str] = Field(default_factory=list, max_length=500)
+    community: bool = False
+    force: bool = False
+
+
+@app.get("/voices/catalog")
+def voice_catalog() -> dict:
+    from . import catalog
+
+    return catalog.listing()
+
+
+@app.post("/voices/catalog/import")
+async def voice_catalog_import(body: CatalogImport) -> dict:
+    from . import catalog
+
+    origins = ("voicecreator", "community") if body.community else ("voicecreator",)
+    return await asyncio.to_thread(catalog.import_voices, body.ids or None, origins, body.force)
+
+
 @app.delete("/voices/clips/{name}")
 def delete_clip(name: str) -> dict:
     if not _engines.delete_clip(name):

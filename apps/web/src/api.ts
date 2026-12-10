@@ -132,6 +132,8 @@ export interface ShowTemplate {
   musicBreaks: boolean;
   /** Songs per break; null fills the show's length with music. */
   songsPerBreak: number | null;
+  /** Kinds of library voice the show wants (educational, documentary...), for Chatterbox casting. */
+  voiceTags: string[];
   disclaimer: boolean;
 }
 
@@ -213,6 +215,31 @@ export interface LibraryVoice {
   accent?: string;
   gender?: "female" | "male";
   seconds?: number;
+  /** Imported clips: what the voice is for ("Science explainer"), and its tags. */
+  role?: string;
+  description?: string;
+  age?: string;
+  tags?: string[];
+  origin?: "voicecreator" | "community";
+}
+
+export interface CatalogVoice {
+  id: string;
+  name: string;
+  role: string;
+  lang: string;
+  gender: string;
+  age: string;
+  tags: string[];
+  origin: "voicecreator" | "community";
+  author: string;
+  installed: boolean;
+}
+
+export interface CatalogImport {
+  imported: number;
+  already: number;
+  failed: { id: string; error?: string }[];
 }
 
 export interface Settings {
@@ -346,6 +373,8 @@ export function adminApi(password: string) {
     checks: () => a<{ items: SystemCheck[] }>("/api/admin/checks"),
     voices: () => a<{ kokoro: LibraryVoice[]; clips: LibraryVoice[]; builtin?: LibraryVoice[] }>("/api/admin/voices"),
     saveClip: (name: string, audio: string) => a<{ id: string; seconds: number }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ audio }) }),
+    voiceCatalog: () => a<{ source: string; fetched: string; skipped: number; voices: CatalogVoice[] }>("/api/admin/voices/catalog"),
+    importVoices: (body: { ids?: string[]; community?: boolean }) => a<CatalogImport>("/api/admin/voices/catalog/import", { method: "POST", body: JSON.stringify(body) }),
     deleteClip: (name: string) => a<{ ok: boolean }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "DELETE" }),
     /** A short sample in the given voice, as a URL the page can play. */
     previewVoice: async (engine: string, voice: string) => {
