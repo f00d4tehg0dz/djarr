@@ -57,6 +57,7 @@ def engines() -> dict:
         out["chatterbox"]["reachable"] = chatterbox.reachable()
         # cpu, cuda or xpu, so the console can tell you if your GPU is in use.
         out["chatterbox"]["device"] = getattr(chatterbox, "device", None)
+        out["chatterbox"]["warning"] = getattr(chatterbox, "device_warning", None)
     return out
 
 

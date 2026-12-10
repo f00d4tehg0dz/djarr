@@ -40,16 +40,56 @@ def base_lang(lang: str) -> str:
     return lang.lower().split("-")[0].split("_")[0]
 
 
-def pick_device() -> str:
-    if DEVICE != "auto":
-        return DEVICE
-    import torch
+def gpu_files() -> dict:
+    """What the container can see of an Intel/AMD GPU: /dev/dri and whether we may open it."""
+    dri = Path("/dev/dri")
+    if not dri.exists():
+        return {"dri": [], "render_ok": False}
+    names = sorted(p.name for p in dri.iterdir())
+    render = [dri / n for n in names if n.startswith("renderD")]
+    return {"dri": names, "render_ok": any(os.access(r, os.R_OK | os.W_OK) for r in render)}
 
-    if torch.cuda.is_available():
-        return "cuda"
-    if hasattr(torch, "xpu") and torch.xpu.is_available():
-        return "xpu"
-    return "cpu"
+
+def _available(device: str) -> tuple[bool, str]:
+    """Can torch use this device? (yes/no, and why not)."""
+    try:
+        import torch
+
+        if device == "cuda":
+            return torch.cuda.is_available(), "torch sees no NVIDIA GPU"
+        if device == "mps":
+            return torch.backends.mps.is_available(), "no Apple GPU here"
+        if device == "xpu":
+            if not hasattr(torch, "xpu"):
+                return False, "this image's PyTorch has no Intel GPU support (use djarr-chatterbox-xpu)"
+            if torch.xpu.is_available():
+                return True, ""
+            gpu = gpu_files()
+            if not gpu["dri"]:
+                return False, "there's no /dev/dri in the container, so the GPU isn't passed in (add devices: /dev/dri:/dev/dri)"
+            if not gpu["render_ok"]:
+                return False, f"/dev/dri is there ({', '.join(gpu['dri'])}) but this user can't open the render node"
+            return False, f"/dev/dri is there ({', '.join(gpu['dri'])}) but Intel's driver found no GPU on it"
+    except Exception as err:  # a broken driver shouldn't take the voice down
+        return False, f"checking the GPU failed: {err}"
+    return True, ""
+
+
+def pick_device() -> tuple[str, str | None]:
+    """The device to run on, and a warning if we couldn't use the one asked for."""
+    if DEVICE == "cpu":
+        return "cpu", None
+    if DEVICE != "auto":
+        ok, why = _available(DEVICE)
+        if ok:
+            return DEVICE, None
+        # Slow beats silent: run on the CPU and say so in the system check.
+        log.warning("CHATTERBOX_DEVICE=%s but %s. Running on the CPU instead.", DEVICE, why)
+        return "cpu", f"Asked for {DEVICE.upper()} but {why}. Running on the CPU for now."
+    for device in ("cuda", "xpu"):
+        if _available(device)[0]:
+            return device, None
+    return "cpu", None
 
 
 def split_text(text: str, limit: int = MAX_CHUNK) -> list[str]:
@@ -255,7 +295,8 @@ def _to_device(model, device: str):
 
 class ChatterboxBackend:
     def __init__(self) -> None:
-        self.device = pick_device()
+        self.device, self.warning = pick_device()
+        log.info("chatterbox will run on %s; /dev/dri: %s", self.device, gpu_files())
         self.sample_rate = 24000
         self._models: dict[str, object] = {}
         self._lock = threading.Lock()
@@ -345,6 +386,8 @@ class ChatterboxBackend:
     def status(self) -> dict:
         return {
             "device": self.device,
+            "wanted": DEVICE,
+            "warning": self.warning,
             "english": self._which("en"),
             "multilingual": MTL_MODEL,
             "loaded": sorted(self._models),

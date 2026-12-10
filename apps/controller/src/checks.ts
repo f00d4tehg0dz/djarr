@@ -76,14 +76,25 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
     const r = await reach(fetchImpl, `${config.VOICE_URL.replace(/\/$/, "")}/engines`);
     let up: boolean | undefined;
     let device: string | undefined;
+    let warning: string | undefined;
     try {
-      const cb = (JSON.parse(r.body) as { chatterbox?: { reachable?: boolean; device?: string | null } }).chatterbox;
+      const cb = (JSON.parse(r.body) as { chatterbox?: { reachable?: boolean; device?: string | null; warning?: string | null } }).chatterbox;
       up = cb?.reachable;
       device = cb?.device ?? undefined;
+      warning = cb?.warning ?? undefined;
     } catch {
       up = undefined;
     }
     if (up) {
+      // It was told to use a GPU and couldn't, so it's on the CPU: slow, and worth fixing.
+      if (warning)
+        return {
+          id: "chatterbox",
+          name,
+          level: "warn",
+          detail: `Chatterbox is up but on the CPU: ${warning}`,
+          fix: "Pass the GPU in (devices: /dev/dri:/dev/dri for an Intel Arc) and restart the chatterbox container. Its log says what it can see at startup.",
+        };
       if (device === "cpu")
         return {
           id: "chatterbox",
