@@ -293,6 +293,22 @@ def _to_device(model, device: str):
     return model
 
 
+def keep_float32(model):
+    """Turbo/Nano scale the reference by a numpy float64 gain. Under numpy 2
+    that turns the clip into float64 and the model fails with "expected
+    scalar type Double but found Float", so hand it back as float32."""
+    norm = getattr(model, "norm_loudness", None)
+    if norm is None or getattr(norm, "_djarr_f32", False):
+        return model
+
+    def norm_f32(wav, sr, *args, **kwargs):
+        return np.asarray(norm(wav, sr, *args, **kwargs), dtype=np.float32)
+
+    norm_f32._djarr_f32 = True
+    model.norm_loudness = norm_f32
+    return model
+
+
 class ChatterboxBackend:
     def __init__(self) -> None:
         self.device, self.warning = pick_device()
@@ -328,6 +344,7 @@ class ChatterboxBackend:
                 model = ChatterboxMultilingualTTS.from_pretrained(device=load_on, t3_model=MTL_MODEL)
             if load_on != self.device:
                 model = _to_device(model, self.device)
+            model = keep_float32(model)
             self.sample_rate = model.sr
             self._own[which] = getattr(model, "conds", None)
             self._models[which] = model
