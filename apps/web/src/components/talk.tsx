@@ -239,7 +239,7 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
             hint={
               (library?.clips ?? []).some((c) => c.tags?.length)
                 ? "With Chatterbox, callers (and a second voice left on the default) get library voices with these tags first."
-                : "With Chatterbox, callers get library voices with these tags first. Import the Voice Creator voices under Voice to get tagged ones."
+                : "With Chatterbox, callers get library voices with these tags first. Add the custom voices under Voice to get tagged ones."
             }
           />
           <Select

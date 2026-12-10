@@ -1,4 +1,4 @@
-"""Voice Creator's public voice library as Chatterbox reference clips.
+"""Custom voices: Voice Creator's public voice library as Chatterbox reference clips.
 
 catalogs/voicecreator.json is a snapshot of the names, tags and sample links
 on https://voicecreator.pro/voices. Importing downloads each sample into this

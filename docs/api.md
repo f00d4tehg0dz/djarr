@@ -240,7 +240,7 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | `POST /api/admin/voices/preview` | Hear a voice. Body `{ "engine": "chatterbox", "voice": "am_michael", "text": "optional line" }`. Returns a WAV. Leave both out for the station's own voice. |
 | `PUT /api/admin/voices/clips/:name` | Save your own reference clip for Chatterbox. Body `{ "audio": "<base64 WAV>" }`, 5 to 20 seconds of clear speech. Only use a voice you have the right to use. |
 | `DELETE /api/admin/voices/clips/:name` | Delete a clip (and its tags, if it was imported) |
-| `GET /api/admin/voices/catalog` | The Voice Creator voices djarr knows about: `{ voices: [{ id, name, role, lang, gender, age, tags, origin, author, installed }], skipped }`. `origin` is `voicecreator` (their own voices) or `community`. |
+| `GET /api/admin/voices/catalog` | The custom voices djarr knows about: `{ voices: [{ id, name, role, lang, gender, age, tags, origin, author, installed }], skipped }`. `origin` is `voicecreator` (Voice Creator's own voices) or `community`. |
 | `POST /api/admin/voices/catalog/import` | Download them into the library. Body `{ "ids": [...], "community": false }`; leave `ids` out for all of them. Returns `{ imported, already, failed }`. Imported clips show up in `GET /api/admin/voices` with `role`, `lang`, `gender`, `age` and `tags`. |
 
 ### Brain and usage

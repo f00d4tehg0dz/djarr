@@ -1,7 +1,7 @@
 /**
  * Clips in the voice library (for Chatterbox) and how well they suit a show.
  *
- * Imported clips (the Voice Creator catalog) come with a name, language,
+ * Imported custom voices come with a name, language,
  * gender, age and tags like "educational" or "documentary". A show lists
  * the kinds of voices it wants (its voiceTags) and casting picks from the
  * clips that match, best first.

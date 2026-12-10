@@ -352,7 +352,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       return await res.json();
     });
 
-    // The Voice Creator catalog: tagged voices that download into your own library.
+    // Custom voices: tagged voices that download into your own library.
     admin.get("/api/admin/voices/catalog", async (_req, reply) => {
       try {
         const res = await app.fetchImpl(voiceUrl("/voices/catalog"), { signal: AbortSignal.timeout(10_000) });

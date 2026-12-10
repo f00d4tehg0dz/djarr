@@ -161,7 +161,7 @@ export function VoiceLibrary({ s, set, admin }: Props) {
 }
 
 /**
- * One button that downloads Voice Creator's voice library into your own
+ * Custom voices: one button downloads a ready-made voice library into your own
  * clips, with each voice's name, language and style tags.
  */
 function CatalogImporter({ admin, onDone }: { admin: AdminApi; onDone: () => void }) {
@@ -194,9 +194,9 @@ function CatalogImporter({ admin, onDone }: { admin: AdminApi; onDone: () => voi
 
   return (
     <details className="clip-upload">
-      <summary>Voice Creator voices ({counts.installed ? `${counts.installed} in your library` : `${counts.own} ready to add`})</summary>
+      <summary>Custom voices ({counts.installed ? `${counts.installed} in your library` : `${counts.own} ready to add`})</summary>
       <p className="muted">
-        Narrators, explainers, teachers and characters from voicecreator.pro, each tagged by style (educational, documentary, storytelling…). They
+        Narrators, explainers, teachers and characters, each tagged by style (educational, documentary, storytelling…). They
         download straight into your library. Talk shows pick from them by their voice styles.
       </p>
       <label className="check">
