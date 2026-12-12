@@ -109,6 +109,10 @@ if env("TALK_ENABLED", "true") == "true" then
   talk_queue = request.queue(id="talk")
   talk_safety = playlist(id="talk_safety", mode="randomize", reload_mode="watch", music_dir)
   talk_safety = metadata.map(fun (_) -> [("djarr_kind", "safety")], talk_safety)
+  # The controller switches library filler off while guests can listen, so
+  # this channel only ever plays what djarr made (POST /talk/library on|off).
+  talk_library = ref(true)
+  talk_safety = switch(id="talk_library", track_sensitive=false, [({talk_library()}, talk_safety)])
   # Not track-sensitive: the moment the next segment is queued it takes over
   # from filler music. (Track-sensitive, a cut-in left a random library song
   # running underneath that then played out in full after the first segment.)
@@ -152,7 +156,15 @@ if env("TALK_ENABLED", "true") == "true" then
       res.json({queued=true, length=talk_queue.length()})
     end
   end
+  def talk_library_set(req, res) =
+    on = string.trim(req.body()) != "off"
+    if on != talk_library() then log.important("talk: library filler " ^ (if on then "on" else "off" end)) end
+    talk_library := on
+    res.json({library=on})
+  end
+
   harbor.http.register(port=harbor_port, method="POST", "/talk/queue", talk_push)
+  harbor.http.register(port=harbor_port, method="POST", "/talk/library", talk_library_set)
   harbor.http.register(port=harbor_port, method="POST", "/talk/now", talk_cut)
   harbor.http.register(port=harbor_port, method="GET", "/talk/queue", fun (_, res) -> res.json({length=talk_queue.length()}))
 

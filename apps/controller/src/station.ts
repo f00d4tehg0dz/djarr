@@ -104,7 +104,8 @@ export class OnAirLog {
           requestId: null,
           startedAt: new Date().toISOString(),
           host: prepared.host,
-          show: prepared.show,
+          show: prepared.show || null,
+          ...(prepared.aiSong ? { aiSongId: prepared.aiSong.id } : {}),
         }
       : {
           kind: "safety",

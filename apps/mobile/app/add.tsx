@@ -18,6 +18,7 @@ export default function Add() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<{ ref: StationRef; info: StationInfo } | null>(null);
   const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
 
   async function finish(ref: StationRef, info: StationInfo) {
     const saved = await stations.save(ref, info.name);
@@ -74,21 +75,32 @@ export default function Add() {
         ) : (
           <Card>
             <Text style={s.big}>{pending.info.name}</Text>
-            <Text style={[s.muted, { marginTop: 6 }]}>This station is private. Enter the listener password.</Text>
-            <Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" autoFocus />
+            <Text style={[s.muted, { marginTop: 6 }]}>
+              {pending.info.signIn === "account" ? "This station is private. Sign in with your account." : "This station is private. Enter the listener password."}
+            </Text>
+            {pending.info.signIn === "account" && (
+              <Field value={username} onChangeText={setUsername} placeholder="Username" autoCapitalize="none" autoCorrect={false} autoFocus />
+            )}
+            <Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" autoFocus={pending.info.signIn !== "account"} />
             <Button
-              title="Unlock"
+              title={pending.info.signIn === "account" ? "Sign in" : "Unlock"}
               primary
               style={{ marginTop: 14 }}
-              disabled={busy || !password}
+              disabled={busy || !password || (pending.info.signIn === "account" && !username)}
               onPress={async () => {
                 setBusy(true);
-                const ref = await unlock(pending.ref, password);
+                const ref = await unlock(pending.ref, password, undefined, pending.info.signIn === "account" ? username : undefined);
                 setBusy(false);
                 if (ref) await finish(ref, pending.info);
-                else setError("That password didn't work.");
+                else setError(pending.info.signIn === "account" ? "That username and password didn't work." : "That password didn't work.");
               }}
             />
+            {pending.info.guests && (
+              <>
+                <Button title="Listen as a guest" style={{ marginTop: 10 }} disabled={busy} onPress={() => void finish({ ...pending.ref, key: null }, pending.info)} />
+                <Text style={[s.muted, { marginTop: 8 }]}>Guests can hear the talk shows and AI music.</Text>
+              </>
+            )}
           </Card>
         )}
         {busy && <ActivityIndicator style={{ marginTop: 16 }} />}

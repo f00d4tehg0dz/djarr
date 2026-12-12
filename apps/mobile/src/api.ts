@@ -12,6 +12,12 @@ export interface StationInfo {
   shareUrl: string;
   requestsEnabled: boolean;
   requiresPassword: boolean;
+  /** How listeners get in on a locked station (older stations leave this out). */
+  signIn?: "password" | "account" | null;
+  /** Guests can hear the talk shows and AI music without signing in. */
+  guests?: boolean;
+  /** What this app can hear with its key: everything, the guest channels, or nothing yet. */
+  you?: "full" | "guest" | "none";
   /** Older stations don't report a talk channel. */
   talk?: { enabled: false } | { enabled: true; name: string; streamUrl: string };
   /** The AI music channel (older stations leave this out). */
@@ -73,6 +79,8 @@ export function stationApi(ref: StationRef, fetchImpl: typeof fetch = fetch) {
     request: (text: string, name: string) =>
       call<{ id: number; status: string }>("/api/requests", { method: "POST", body: JSON.stringify({ text, name }) }),
     requestStatus: (id: number) => call<{ id: number; status: string; note: string | null }>(`/api/requests/${id}`),
+    signIn: (username: string, password: string) =>
+      call<{ ok: boolean; key: string | null }>("/api/login", { method: "POST", body: JSON.stringify({ username, password }) }),
     unlock: (password: string) => call<{ ok: boolean; key: string | null }>("/api/auth", { method: "POST", body: JSON.stringify({ password }) }),
   };
 }

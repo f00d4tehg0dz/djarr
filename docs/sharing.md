@@ -17,8 +17,23 @@ In **Admin → Sharing**:
 | `public` | Anyone with the address |
 | `unlisted` | Default. Anyone with the address, it just isn't advertised anywhere. |
 | `private` | Listeners need the listener password once, or a share link that carries a key |
+| `accounts` | Everyone gets their own username and password, which you make in the console |
 
 Private really is private: nginx checks the key on the stream itself, so direct stream links need it too. Change the password and every old link stops working.
+
+### Accounts
+
+Pick **Accounts** and a list shows up right there on the Sharing page. Add a username and password for each person, then send them the player link. They sign in once and stay signed in (a year, per browser or phone). Hit **New password** or **Delete** and that person is signed out everywhere straight away. Nobody can sign themselves up, you hand out every account.
+
+You don't need an account for yourself: sign in to the player as `admin` with your `ADMIN_PASSWORD`.
+
+The player shows **Sign out** in the corner once you're in.
+
+### Guests
+
+On a private or accounts station you can tick **Let guests listen to the talk shows and AI music**. Then anyone who opens the player without signing in gets those two channels and nothing else. No main station, no library stations, no requests, no album art from your library. That's enforced on the server and on the stream itself, not just hidden in the player, so a guest can't grab `/stream/radio` by typing it in.
+
+The idea is that guests only hear stuff djarr made itself. The talk shows normally play songs from your library in their music breaks and between shows, so while guests are on those breaks play songs from the AI music channel instead. If you haven't made any AI songs yet, the breaks just get skipped and the talk channel goes quiet between shows. Switch guests off and the library comes back.
 
 The Sharing tab gives you a QR code plus links for the player, the raw stream (VLC, Sonos, car radios), an m3u playlist, and the mobile app.
 

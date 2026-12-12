@@ -11,8 +11,14 @@ export interface Station {
   streamUrl: string;
   shareUrl: string;
   requestsEnabled: boolean;
-  visibility: "public" | "unlisted" | "private";
+  visibility: Visibility;
   requiresPassword: boolean;
+  /** How listeners get in on a locked station (older servers leave this out). */
+  signIn?: "password" | "account" | null;
+  /** Guests can hear the talk shows and AI music without signing in. */
+  guests?: boolean;
+  /** What this browser can hear: everything, the guest channels, or nothing yet. */
+  you?: "full" | "guest" | "none";
   setupComplete: boolean;
   plan: string;
   languages: { code: string; name: string }[];
@@ -20,6 +26,15 @@ export interface Station {
   ai: { enabled: false } | { enabled: true; name: string; streamUrl: string };
   /** Extra music stations built from the library. */
   stations?: { slot: number; name: string; description: string; streamUrl: string }[];
+}
+
+export type Visibility = "public" | "unlisted" | "private" | "accounts";
+
+export interface ListenerAccount {
+  id: number;
+  username: string;
+  createdAt: string;
+  lastSeenAt: string | null;
 }
 
 export interface MusicStation {
@@ -254,7 +269,7 @@ export interface Settings {
     jellyfin: { enabled: boolean; url: string; apiKey: string };
     plex: { enabled: boolean; url: string; token: string };
   };
-  access: { visibility: "public" | "unlisted" | "private"; listenerPassword: string };
+  access: { visibility: Visibility; listenerPassword: string; guests: boolean };
   requests: { enabled: boolean; perListenerPerHour: number };
   personas: Persona[];
   schedule: Slot[];
@@ -340,7 +355,13 @@ export const api = {
     ),
   stationsNow: () => call<{ items: { slot: number; onAir: OnAir }[] }>("/api/stations/now-playing"),
   stationHistory: (slot: number, limit = 15) => call<{ items: HistoryItem[] }>(`/api/stations/${slot}/history?limit=${limit}`),
+  /** The station password (private stations). */
   login: (password: string) => call<{ ok: boolean; key: string | null }>("/api/auth", { method: "POST", body: JSON.stringify({ password }) }),
+  /** An account (accounts stations), or "admin" with the admin password. */
+  signIn: (username: string, password: string) =>
+    call<{ ok: boolean; key: string | null; username: string | null }>("/api/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  /** Forget the sign-in cookie (same-site players); the page drops its own copy of the key. */
+  logout: () => call<{ ok: boolean }>("/api/logout", { method: "POST" }),
 };
 
 export function adminApi(password: string) {
@@ -433,6 +454,10 @@ export function adminApi(password: string) {
         { method: "POST", body: file, headers: { "content-type": "application/octet-stream" } },
         password,
       ),
+    users: () => a<{ items: ListenerAccount[] }>("/api/admin/users"),
+    addUser: (username: string, password: string) => a<ListenerAccount>("/api/admin/users", { method: "POST", body: JSON.stringify({ username, password }) }),
+    setUserPassword: (id: number, password: string) => a<{ ok: boolean }>(`/api/admin/users/${id}/password`, { method: "PUT", body: JSON.stringify({ password }) }),
+    deleteUser: (id: number) => a<{ ok: boolean }>(`/api/admin/users/${id}`, { method: "DELETE" }),
     requests: () => a<{ items: { id: number; text: string; requester: string; status: string; note: string | null; created_at: string }[] }>("/api/admin/requests"),
   };
 }

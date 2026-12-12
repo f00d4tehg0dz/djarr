@@ -46,7 +46,7 @@ It's baked in at build time, so if you move the server, change the variable and 
 
 ## What carries over
 
-- **Private stations** still work. Cookies don't follow you across sites, so the listener key goes along as a header on API calls and as `?key=` on streams, cover art and live updates instead. The edge still checks it on the stream itself.
+- **Private and accounts stations** still work, guests too. Cookies don't follow you across sites, so the listener key (or sign-in token) goes along as a header on API calls and as `?key=` on streams, cover art and live updates instead. The edge still checks it on the stream itself.
 - **The admin console** works the same, at `https://djarr.vercel.app/admin`. It sends the admin password as a bearer header, never a cookie.
 - **Installing the player as an app** (PWA) works from the Vercel address.
 - **The mobile app** talks to the server, not the player. Point it at the VPS address (the app link in **Admin → Sharing** already does).
