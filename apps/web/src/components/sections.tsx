@@ -4,6 +4,7 @@ import type { AdminApi, Settings } from "../api";
 import { Area, Check, Num, Select, Text } from "./fields";
 import { HitsSection } from "./hits";
 import { VoiceLibrary } from "./voices";
+import { AccountsCard } from "./accounts";
 
 export interface SectionProps {
   s: Settings;
@@ -348,10 +349,23 @@ export function AccessSection({ s, set, admin }: SectionProps) {
           { value: "unlisted", label: "Anyone with the link" },
           { value: "public", label: "Public (anyone, and listed in station directories later)" },
           { value: "private", label: "Private: listeners need a password" },
+          { value: "accounts", label: "Accounts: listeners sign in with their own account" },
         ]}
       />
       {s.access.visibility === "private" && (
         <Text label="Listener password" type="password" value={s.access.listenerPassword} onChange={(listenerPassword) => set("access", { listenerPassword })} hint="Changing it signs everyone out." />
+      )}
+      {s.access.visibility === "accounts" && <AccountsCard admin={admin} />}
+      {(s.access.visibility === "private" || s.access.visibility === "accounts") && (
+        <>
+          <Check label="Let guests listen to the talk shows and AI music" value={s.access.guests} onChange={(guests) => set("access", { guests })} />
+          {s.access.guests && (
+            <small className="muted" style={{ display: "block", margin: "-.4rem 0 .8rem" }}>
+              Guests never get the main station, the library stations or requests. To keep the talk channel free of your
+              library, its music breaks play AI music songs instead (and nothing, if you haven't made any yet).
+            </small>
+          )}
+        </>
       )}
       <div className="grid2">
         <Check label="Take song requests" value={s.requests.enabled} onChange={(enabled) => set("requests", { enabled })} />

@@ -34,6 +34,8 @@ import { OnAirLog } from "./station.js";
 import { AlbumArt } from "./library/art.js";
 import { StationsLoop } from "./stations/loop.js";
 import { VoiceClient } from "./voice.js";
+import { UserRepo } from "./users.js";
+import type { Gate } from "./access.js";
 
 export interface App {
   config: Config;
@@ -58,6 +60,10 @@ export interface App {
   stations: StationsLoop;
   art: AlbumArt;
   hits: HitsService;
+  /** Listener accounts. */
+  users: UserRepo;
+  /** Everything the access checks need (see access.ts). */
+  gate: () => Gate;
   billing: Billing;
   backups: AutoBackup;
   /** Restart the controller (after a restore). Docker brings it back up. */
@@ -121,6 +127,8 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
     playout: new Playout(`${config.PLAYOUT_URL.replace(/\/$/, "")}/talk`, fetchImpl),
     tracks,
     library,
+    // With guest listening on, music on the talk channel comes from the AI music channel.
+    aiSong: () => aiMusic.pick("")?.song ?? null,
     dir: talkDir,
     log: server.log,
   });
@@ -147,8 +155,10 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
   const stations = new StationsLoop({ db, settings, tracks, library, playoutUrl: config.PLAYOUT_URL, log: server.log, fetchImpl, artistGenres: () => hits.genresOf() });
   const art = new AlbumArt({ tracks, library, settings, dir: join(config.DATA_DIR, "art"), fetchImpl, log: (m) => server.log.warn(m) });
 
+  const users = new UserRepo(db, config.ADMIN_PASSWORD);
   const app: App = {
-    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art, hits,
+    config, fetchImpl, db, settings, tracks, library, requests, events, dj, onAir, voice, news, imaging, talk, episodes, producer, aiMusic, engineTrial, aiSongs, stations, art, hits, users,
+    gate: () => ({ access: settings.get().access, secret: config.ADMIN_PASSWORD, users }),
     billing: selfHostedBilling,
     backups: new AutoBackup(db, join(config.DATA_DIR, "backups"), server.log),
     restart:

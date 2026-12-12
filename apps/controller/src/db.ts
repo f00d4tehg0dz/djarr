@@ -113,6 +113,14 @@ const MIGRATIONS: string[] = [
    );`,
   // Each artist's genres from MusicBrainz, most voted first (JSON array), for station filters.
   `ALTER TABLE artist_hits ADD COLUMN genres TEXT;`,
+  // Listener accounts, for stations where people sign in.
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY,
+     username TEXT NOT NULL UNIQUE,
+     password_hash TEXT NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     last_seen_at TEXT
+   );`,
 ];
 
 /** The schema version this build writes. */

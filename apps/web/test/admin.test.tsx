@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Admin } from "../src/pages/Admin";
 import { backend, browserStubs, settings, station } from "./fake";
 
@@ -265,6 +265,45 @@ describe("backups", () => {
     await userEvent.click(restore);
     expect(await screen.findByText(/Restoring “Night Owl FM”/)).toBeInTheDocument();
     expect(c.calls.find((x) => x.path === "/api/admin/restore")!.auth).toBe("Bearer pw");
+  });
+});
+
+describe("listener accounts", () => {
+  it("switches to accounts, adds and removes people, and lets guests in", async () => {
+    browserStubs();
+    let users = [{ id: 1, username: "sam", createdAt: "2026-12-10 10:00:00", lastSeenAt: null as string | null }];
+    const c = controller(settings(), {
+      "GET /api/admin/users": () => ({ items: users }),
+      "POST /api/admin/users": (b: { username: string; password: string }) => {
+        const u = { id: 2, username: b.username, createdAt: "", lastSeenAt: null };
+        users = [...users, u];
+        return u;
+      },
+      "DELETE /api/admin/users/1": () => {
+        users = users.filter((u) => u.id !== 1);
+        return { ok: true };
+      },
+    });
+    sessionStorage.setItem("djarr_admin", "pw");
+    render(<Admin />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sharing" }));
+    await userEvent.selectOptions(screen.getByLabelText("Who can listen"), "accounts");
+    expect(await screen.findByText("sam")).toBeInTheDocument();
+    expect(screen.getByText(/last listened never/)).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("New username"), "jo");
+    await userEvent.type(screen.getByLabelText("New password"), "secret1");
+    await userEvent.click(screen.getByRole("button", { name: "Add account" }));
+    expect(await screen.findByText(/Added jo/)).toBeInTheDocument();
+    expect(c.calls.find((x) => x.path === "/api/admin/users" && x.method === "POST")!.body).toEqual({ username: "jo", password: "secret1" });
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await userEvent.click(within(screen.getByText("sam").closest("li")!).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Deleted sam.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText("Let guests listen to the talk shows and AI music"));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(c.saved().access).toMatchObject({ visibility: "accounts", guests: true }));
   });
 });
 

@@ -17,6 +17,18 @@ import { backupTo, stageRestore } from "../backup.js";
 import { SCHEMA_VERSION } from "../db.js";
 import { stationPool } from "../stations/loop.js";
 import { splitTag } from "../library/genres.js";
+import { cleanUsername } from "../users.js";
+import { z } from "zod";
+
+const UserBody = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, "Usernames need at least 2 characters.")
+    .max(40, "Keep usernames under 40 characters.")
+    .regex(/^[\w.@-]+$/, "Usernames can use letters, numbers, dots, dashes, underscores and @."),
+  password: z.string().min(6, "Passwords need at least 6 characters.").max(200),
+});
 
 function authorized(req: FastifyRequest, password: string): boolean {
   const header = req.headers.authorization ?? "";
@@ -167,6 +179,31 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
         playlistUrl: `${base}/listen.m3u${q}`,
         appLink: `djarr://add?url=${encodeURIComponent(base)}${key ? `&key=${key}` : ""}`,
       };
+    });
+
+    // Listener accounts, for stations where people sign in.
+    admin.get("/api/admin/users", async () => ({ items: app.users.list() }));
+    admin.post("/api/admin/users", async (req, reply) => {
+      const body = UserBody.safeParse(req.body);
+      if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? "Check the username and password." });
+      if (cleanUsername(body.data.username) === "admin") return reply.code(400).send({ error: "\"admin\" is taken: it signs in with the admin password." });
+      try {
+        return reply.code(201).send(app.users.create(body.data.username, body.data.password));
+      } catch (err) {
+        if (/UNIQUE/.test((err as Error).message)) return reply.code(409).send({ error: "There's already an account with that username." });
+        throw err;
+      }
+    });
+    /** A new password; signs that person out everywhere. */
+    admin.put("/api/admin/users/:id/password", async (req, reply) => {
+      const password = UserBody.shape.password.safeParse((req.body as { password?: unknown } | undefined)?.password);
+      if (!password.success) return reply.code(400).send({ error: password.error.issues[0]?.message ?? "Pick a longer password." });
+      const ok = app.users.setPassword(Number((req.params as { id: string }).id), password.data);
+      return ok ? { ok: true } : reply.code(404).send({ error: "not found" });
+    });
+    admin.delete("/api/admin/users/:id", async (req, reply) => {
+      const ok = app.users.delete(Number((req.params as { id: string }).id));
+      return ok ? { ok: true } : reply.code(404).send({ error: "not found" });
     });
 
     /** Who is presenting right now, by the schedule. */

@@ -35,7 +35,7 @@ The DJ is always a block ahead of what's on air, so a slow model never means dea
 
 ## Talk channel
 
-The producer works hours ahead. It plans an episode with the brain, writes each segment as lines per character, records every line through the voice sidecar, stitches them into WAVs per segment, and stores a manifest. At airtime the talk channel feeds the manifest (talk segments and library songs) to playout's talk queue.
+The producer works hours ahead. It plans an episode with the brain, writes each segment as lines per character, records every line through the voice sidecar, stitches them into WAVs per segment, and stores a manifest. At airtime the talk channel feeds the manifest (talk segments and library songs) to playout's talk queue. With guests switched on it swaps the library songs for AI music songs and tells playout (`POST /talk/library off`) not to fill gaps from the library either.
 
 ## AI music channel
 

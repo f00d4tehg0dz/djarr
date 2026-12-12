@@ -11,13 +11,13 @@ Base URL is your station, e.g. `http://localhost`. All bodies are JSON unless no
 
 ## Auth
 
-**Listeners.** Public and unlisted stations need nothing. On a private station every listener route (except `/api/health`, `/api/station` and `/api/auth`) needs the listener key, sent any one of these ways:
+**Listeners.** Public and unlisted stations need nothing. On a private or accounts station every listener route (except `/api/health`, `/api/station`, `/api/auth`, `/api/login` and `/api/logout`) needs a key: the listener key from `POST /api/auth` (private) or the sign-in token from `POST /api/login` (accounts). Send it any one of these ways:
 
-- the `djarr_key` cookie (set by `POST /api/auth`)
+- the `djarr_key` cookie (set by either of those)
 - a `?key=` query parameter
 - an `x-djarr-key` header
 
-Without it you get `401`.
+Without it you get `401`. If guests are switched on, people without a key can still use `/api/talk/*`, `/api/ai/*`, `/api/events` (talk and AI events only) and the `talk` and `ai` streams.
 
 **Admin.** Every `/api/admin/*` route needs the admin password, either as `Authorization: Bearer <ADMIN_PASSWORD>` or HTTP basic auth (any username).
 
@@ -50,6 +50,9 @@ Everything a player needs to set itself up.
   "requestsEnabled": true,
   "visibility": "unlisted",
   "requiresPassword": false,
+  "signIn": null,
+  "guests": false,
+  "you": "full",
   "setupComplete": true,
   "plan": "Self-hosted",
   "languages": [{ "code": "en", "name": "English" }, { "code": "es", "name": "Spanish" }],
@@ -67,6 +70,22 @@ Unlock a private station.
 ```
 
 Returns `{ "ok": true, "key": "..." }` and sets the `djarr_key` cookie. `401` if the password is wrong. On a station that isn't private it just returns `{ "ok": true, "key": null }`.
+
+`signIn` is `"password"`, `"account"` or `null`. `you` says what the caller's key gets them: `full`, `guest` (talk and AI only) or `none`. Guests get an empty `stations` list.
+
+### `POST /api/login`
+
+Sign in to an accounts station.
+
+```json
+{ "username": "sam", "password": "their-password" }
+```
+
+Returns `{ "ok": true, "key": "u1.…", "username": "sam" }` and sets the `djarr_key` cookie. The key is short on purpose so it fits next to a stream URL. `401` if the details are wrong, `429` after ten wrong tries in ten minutes. `admin` with the `ADMIN_PASSWORD` works on any locked station.
+
+### `POST /api/logout`
+
+Clears the `djarr_key` cookie. Apps just forget their key.
 
 ### `GET /api/now-playing`
 
@@ -257,6 +276,10 @@ The full shape is the `Settings` schema in [`apps/controller/src/settings.ts`](.
 | --- | --- |
 | `GET /api/admin/on-air-host` | Which DJ and show are on right now by the schedule |
 | `GET /api/admin/requests` | The last 50 requests |
+| `GET /api/admin/users` | Listener accounts: `{ items: [{ id, username, createdAt, lastSeenAt }] }` |
+| `POST /api/admin/users` | `{ "username", "password" }` makes an account (password 6+ characters) |
+| `PUT /api/admin/users/:id/password` | `{ "password" }` sets a new one and signs them out everywhere |
+| `DELETE /api/admin/users/:id` | Deletes the account and signs them out |
 | `GET /api/admin/share` | `{ visibility, playerUrl, streamUrl, playlistUrl, appLink }`, with the key baked in for private stations |
 | `POST /api/admin/news/preview` | Fetch headlines without airing them. Optional body `{ "feeds": ["https://..."] }`. |
 | `GET /api/admin/news/defaults` | Default feeds for the station language |

@@ -139,6 +139,7 @@ async function talkStation(opts: { brain: boolean }) {
   const dir = mkdtempSync(join(tmpdir(), "djarr-talk-"));
   const pushed: { url: string; body: string }[] = [];
   const synth: any[] = [];
+  const filler: string[] = [];
   const queues: Record<string, number> = { "/queue": 5, "/talk/queue": 0 };
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const u = new URL(String(url));
@@ -148,6 +149,10 @@ async function talkStation(opts: { brain: boolean }) {
         return Response.json({ queued: true });
       }
       return Response.json({ length: queues[u.pathname] ?? 0 });
+    }
+    if (u.pathname === "/talk/library") {
+      filler.push(String(init!.body));
+      return Response.json({ library: init!.body === "on" });
     }
     if (u.pathname === "/synthesize") {
       synth.push(JSON.parse(String(init!.body)));
@@ -173,7 +178,7 @@ async function talkStation(opts: { brain: boolean }) {
   apps.push(server);
   const insert = app.db.prepare("INSERT INTO tracks (path, title, artist, duration, mtime) VALUES (?, ?, ?, 200, 0)");
   for (let i = 1; i <= 6; i++) insert.run(`/music/${i}.mp3`, `Song ${i}`, `Band ${i}`);
-  return { app, server, pushed, synth, dir };
+  return { app, server, pushed, synth, dir, filler };
 }
 
 describe("talk channel", () => {
@@ -308,6 +313,41 @@ describe("talk channel", () => {
     const total = t.app.episodes.get(id)!.manifest!.items.length;
     for (let i = 0; i < total + 2; i++) await t.app.talk.tick();
     expect(t.app.episodes.get(id)!.airings).toBe(2);
+  });
+
+  it("keeps to AI music, never the library, while guests can listen", async () => {
+    const t = await talkStation({ brain: true });
+    t.app.settings.update({ access: { visibility: "accounts", guests: true } });
+    const list = t.app.aiSongs.createPlaylist("June", "en", ["pop"]);
+    t.app.aiSongs.addSongs(list.id, [{ genre: "pop", title: "Made Up", caption: "", lyrics: "", bpm: null, keyScale: null, instrumental: true }]);
+    const song = t.app.aiSongs.songs(list.id)[0]!;
+    t.app.aiSongs.update(song.id, { status: "ready", file: "/data/aimusic/made-up.mp3", duration: 180 });
+    t.app.aiSongs.goLive(list.id);
+
+    const id = t.app.producer.enqueue({ ...CALL_IN_SHOW, durationMinutes: 10 });
+    await t.app.producer.idle();
+    expect(t.app.talk.airNow(id)).toBe(true);
+    for (let i = 0; i < 30 && t.pushed.length < 4; i++) {
+      await t.app.talk.tick();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    // Playout is told to stop filling gaps from the library.
+    expect(t.filler).toContain("off");
+    const music = t.pushed.filter((p) => /djarr_kind="track"/.test(p.body));
+    expect(music.length).toBeGreaterThan(0);
+    expect(music.every((p) => p.body.endsWith(":/data/aimusic/made-up.mp3"))).toBe(true);
+    expect(t.pushed.some((p) => p.body.includes("/music/"))).toBe(false);
+
+    // On air it shows with its AI cover, not library art.
+    const djarrId = /djarr_id="([^"]+)"/.exec(music[0]!.body)![1];
+    await t.server.inject({ method: "POST", url: "/internal/on-air", payload: { djarr_id: djarrId, djarr_channel: "talk" } });
+    expect(t.app.onAir.currentTalk).toMatchObject({ kind: "track", title: "Made Up", trackId: null, aiSongId: song.id });
+
+    // Guests off again: library music comes back.
+    t.app.settings.update({ access: { guests: false } });
+    (t.app.talk as any).fillerSent = null;
+    await t.app.talk.tick();
+    expect(t.filler.at(-1)).toBe("on");
   });
 
   it("produces ahead for scheduled slots and lists the week", async () => {

@@ -3,7 +3,7 @@
 There's an iOS and Android app in [`apps/mobile`](../apps/mobile), built with Expo. MIT licensed.
 
 - Add a station by scanning the QR code in **Admin → Sharing**, opening a `djarr://add` link, or typing the address
-- Works with private stations (the share link carries the key, or it asks for the password once)
+- Works with private stations (the share link carries the key, or it asks for the password once) and accounts stations (sign in once, or listen as a guest to the talk and AI channels)
 - Background playback with lock screen controls and artwork
 - Music, Talk and AI tabs, what the DJ just said, recently played, and requests
 - Keeps as many stations as you want

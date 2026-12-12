@@ -48,6 +48,7 @@ export function Listen() {
   // A shared link (?station=talk) wins over the station you listened to last.
   const [channel, setChannel] = useState<Channel>(() => linkedChannel() ?? localStorage.getItem("djarr_channel") ?? "radio");
   const [copied, setCopied] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [talkOnAir, setTalkOnAir] = useState<OnAir | null>(null);
   const [aiOnAir, setAiOnAir] = useState<OnAir | null>(null);
   const [stationOnAir, setStationOnAir] = useState<Record<number, OnAir>>({});
@@ -64,7 +65,12 @@ export function Listen() {
     if (url.href !== location.href) window.history.replaceState(window.history.state, "", url);
   }, [channel]);
 
+  // Locked stations: "none" until you sign in; guests only get the talk and AI channels.
+  const you = station ? (station.you ?? (station.requiresPassword && !key ? "none" : "full")) : null;
+  const guest = you === "guest";
+
   const refresh = useCallback(async () => {
+    if (station?.you === "guest") return; // the talk and AI panels keep themselves up to date
     try {
       const [now, hist] = await Promise.all([api.nowPlaying(), api.history()]);
       setLocked(false);
@@ -81,21 +87,20 @@ export function Listen() {
     }
   }, [station]);
 
+  // Fetched again after signing in or out: what's on the dial depends on who you are.
   useEffect(() => {
     api.station().then((s) => {
       setStation(s);
+      setLocked(false);
       document.title = s.name;
       document.documentElement.lang = s.language;
-      // A remembered channel that no longer exists falls back to the main station.
-      setChannel((c) => (channelExists(s, c) ? c : "radio"));
+      // A remembered channel that no longer exists (or a guest can't hear) falls back.
+      setChannel((c) => (channelExists(s, c) ? c : firstChannel(s)));
     });
-  }, []);
+  }, [key]);
 
   useEffect(() => {
-    if (!station || (station.requiresPassword && !key)) {
-      if (station?.requiresPassword) setLocked(true);
-      return;
-    }
+    if (!station || you === "none") return;
     void refresh();
     const events = new EventSource(backendUrl("/api/events", { key: true }));
     events.addEventListener("talk-on-air", (e) => {
@@ -122,7 +127,7 @@ export function Listen() {
     });
     events.onerror = () => void refresh();
     return () => events.close();
-  }, [station, key, refresh]);
+  }, [station, you, refresh]);
 
   // Volume and mute stick between visits.
   useEffect(() => {
@@ -139,11 +144,11 @@ export function Listen() {
   // only allow this once they trust the site; otherwise the big button waits.
   const resumed = useRef(false);
   useEffect(() => {
-    if (resumed.current || !station || locked || (station.requiresPassword && !key)) return;
+    if (resumed.current || !station || locked || you === "none") return;
     resumed.current = true;
-    if (localStorage.getItem("djarr_listening") === "1") play(channelExists(station, channel) ? channel : "radio");
+    if (localStorage.getItem("djarr_listening") === "1") play(channelExists(station, channel) ? channel : firstChannel(station));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [station, locked, key]);
+  }, [station, locked, you]);
 
   // Space bar plays and stops, M mutes (unless you're typing).
   useEffect(() => {
@@ -237,8 +242,31 @@ export function Listen() {
     }).catch(() => setPlaying(false)).finally(() => setBuffering(false));
   }
 
+  /** Sign out: forget the key here and the cookie on the server, back to the guest (or sign-in) view. */
+  async function signOut() {
+    stop();
+    localStorage.removeItem("djarr_key");
+    document.cookie = "djarr_key=; Path=/; Max-Age=0; SameSite=Lax";
+    await api.logout().catch(() => undefined);
+    setKey("");
+  }
+
   if (!station) return <main className="muted">…</main>;
-  if (locked) return <Unlock station={station} onKey={(k) => { setKey(k); setLocked(false); }} label={t.password} enter={t.enter} />;
+  const canGuest = !!station.guests && (station.talk.enabled || station.ai.enabled);
+  if (signingIn || locked || you === "none") {
+    return (
+      <SignIn
+        station={station}
+        t={t}
+        onKey={(k) => {
+          setSigningIn(false);
+          setLocked(false);
+          setKey(k);
+        }}
+        onGuest={canGuest && (signingIn || you === "guest") ? () => setSigningIn(false) : undefined}
+      />
+    );
+  }
 
   const djName = host?.name ?? station.dj;
   const showName = host?.show ?? station.show;
@@ -246,6 +274,7 @@ export function Listen() {
   const extra = slot ? station.stations?.find((x) => x.slot === slot) : undefined;
   const art = artFor(now);
   const dial = dialFor(station, t, djName);
+
 
   return (
     <div className={`stage${playing ? " is-playing" : ""}`}>
@@ -257,14 +286,24 @@ export function Listen() {
           <div className="top-text">
             <h1>{station.name}</h1>
             <div className="muted tagline">
-              {station.tagline || [fill(t.pickedBy, { dj: djName }), station.djBio].filter(Boolean).join(", ")}
-              {showName ? ` · ${showName}` : ""}
+              {/* Guests can't hear the main DJ, so they only get the tagline. */}
+              {guest ? station.tagline : station.tagline || [fill(t.pickedBy, { dj: djName }), station.djBio].filter(Boolean).join(", ")}
+              {showName && !guest ? ` · ${showName}` : ""}
             </div>
           </div>
           <button type="button" className="share" onClick={() => void share()} aria-label={fill(t.shareStation, { station: channelName(station, channel) })}>
             <ShareIcon />
             <span>{copied ? t.linkCopied : t.share}</span>
           </button>
+          {guest ? (
+            <button type="button" className="share text" onClick={() => setSigningIn(true)}>
+              <span>{t.signIn}</span>
+            </button>
+          ) : station.signIn && key ? (
+            <button type="button" className="share text" onClick={() => void signOut()}>
+              <span>{t.signOut}</span>
+            </button>
+          ) : null}
           <span className={`live${playing ? " on" : ""}`}>{t.live}</span>
         </header>
 
@@ -344,12 +383,26 @@ export function Listen() {
             </section>
           </>
         )}
+
+        {guest && (
+          <section className="card guest-note">
+            <span className="muted">{t.guestNote}</span>
+            <button type="button" className="primary" onClick={() => setSigningIn(true)}>{t.signIn}</button>
+          </section>
+        )}
       </main>
     </div>
   );
 }
 
+/** Where to start: the main station, or for a guest the first channel they can hear. */
+function firstChannel(s: Station): Channel {
+  if (s.you !== "guest") return "radio";
+  return s.talk.enabled ? "talk" : "ai";
+}
+
 function channelExists(s: Station, c: Channel): boolean {
+  if (s.you === "guest") return (c === "talk" && s.talk.enabled) || (c === "ai" && s.ai.enabled);
   const slot = slotOf(c);
   if (slot) return !!s.stations?.some((x) => x.slot === slot);
   if (c === "talk") return s.talk.enabled;
@@ -406,7 +459,8 @@ function channelName(s: Station, c: Channel): string {
 
 /** Everything a listener can tune to, main station first. */
 function dialFor(s: Station, t: Strings, dj: string): { id: Channel; name: string; sub: string }[] {
-  const out = [{ id: "radio", name: s.name, sub: fill(t.mainStation, { dj }) }];
+  // Guests get the channels djarr makes itself, nothing from the music library.
+  const out = s.you === "guest" ? [] : [{ id: "radio", name: s.name, sub: fill(t.mainStation, { dj }) }];
   for (const x of s.stations ?? []) out.push({ id: `station-${x.slot}`, name: x.name, sub: x.description || t.music });
   if (s.talk.enabled) out.push({ id: "talk", name: s.talk.name, sub: t.talk });
   if (s.ai.enabled) out.push({ id: "ai", name: s.ai.name, sub: t.ai });
@@ -536,32 +590,56 @@ function Bars() {
   return <span className="bars" aria-hidden><i /><i /><i /><i /></span>;
 }
 
-function Unlock({ station, onKey, label, enter }: { station: Station; onKey: (k: string) => void; label: string; enter: string }) {
+/** The station password, or a username and password, for a locked station. */
+function SignIn({ station, t, onKey, onGuest }: { station: Station; t: Strings; onKey: (k: string) => void; onGuest?: () => void }) {
+  const account = station.signIn === "account";
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
-    <main>
-      <h1>{station.name}</h1>
+    <main className="sign-in">
+      <header className="top">
+        <img src="/icon.svg" alt="" width={40} height={40} />
+        <div className="top-text">
+          <h1>{station.name}</h1>
+          <div className="muted tagline">{t.password}</div>
+        </div>
+      </header>
       <form
         className="card"
         onSubmit={async (e) => {
           e.preventDefault();
+          setBusy(true);
+          setError("");
           try {
-            const r = await api.login(password);
+            const r = account ? await api.signIn(username, password) : await api.login(password);
             if (r.key) localStorage.setItem("djarr_key", r.key);
             onKey(r.key ?? "");
           } catch (err) {
             setError((err as Error).message);
+          } finally {
+            setBusy(false);
           }
         }}
       >
-        <h2>{label}</h2>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
-        <div className="row" style={{ marginTop: ".6rem" }}>
-          <button className="primary">{enter}</button>
+        {account && (
+          <label className="field">
+            <span>{t.username}</span>
+            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoFocus required />
+          </label>
+        )}
+        <label className="field">
+          <span>{t.passwordField}</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus={!account} required />
+        </label>
+        <div className="row" style={{ marginTop: ".8rem" }}>
+          <button className="primary" disabled={busy}>{account ? t.signIn : t.enter}</button>
+          {onGuest && <button type="button" onClick={onGuest}>{t.listenAsGuest}</button>}
         </div>
         <div className="status bad">{error}</div>
       </form>
+      {onGuest && <p className="muted guest-hint">{t.guestNote}</p>}
     </main>
   );
 }

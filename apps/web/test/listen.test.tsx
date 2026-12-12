@@ -104,6 +104,74 @@ describe("listener player", () => {
     expect(localStorage.getItem("djarr_key")).toBe("k123");
   });
 
+  it("lets a guest hear only the talk and AI channels, then signs in for everything", async () => {
+    const { played } = browserStubs();
+    let signedIn = false;
+    const channels = {
+      talk: { enabled: true, name: "Test FM Talk", streamUrl: "http://radio.test/stream/talk" },
+      ai: { enabled: true, name: "Test FM AI", streamUrl: "http://radio.test/stream/ai" },
+    } as const;
+    const b = radio({}, {
+      "GET /api/station": () =>
+        station({
+          ...channels,
+          visibility: "accounts",
+          requiresPassword: true,
+          signIn: "account",
+          guests: true,
+          you: signedIn ? "full" : "guest",
+          stations: signedIn ? [{ slot: 1, name: "Rock Hour", description: "", streamUrl: "http://radio.test/stream/station-1" }] : [],
+        }),
+      "GET /api/talk/now-playing": { onAir: onAir("Talk It Out: Opening", { kind: "talk", artist: "Remy", show: "Talk It Out" }), episode: null },
+      "GET /api/talk/schedule": { timezone: "UTC", upcoming: [] },
+      "GET /api/ai/now-playing": { onAir: null, song: null, playlist: null },
+      "GET /api/ai/schedule": { timezone: "UTC", playlist: null, blocks: [] },
+      "POST /api/login": (body: { username: string; password: string }) => {
+        signedIn = body.password === "secret1";
+        return signedIn ? { ok: true, key: "u1.abc.signature", username: "sam" } : new Response(JSON.stringify({ error: "That username and password don't match." }), { status: 401 });
+      },
+    });
+    render(<Listen />);
+    // Straight to the talk channel; the main station and library stations aren't on the dial.
+    expect(await screen.findByText(/As a guest you can hear the talk shows and AI music/)).toBeInTheDocument();
+    const dial = screen.getByRole("navigation", { name: "Stations" });
+    expect(dial).toHaveTextContent("Test FM Talk");
+    expect(dial).toHaveTextContent("Test FM AI");
+    expect(screen.queryByRole("button", { name: /^Test FM With/ })).not.toBeInTheDocument();
+    expect(b.calls.some((c) => c.path === "/api/now-playing" || c.path === "/api/history")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: /Tune in/ }));
+    expect(played[0]).toMatch(/\/stream\/talk\?t=/);
+
+    // Sign in.
+    await userEvent.click(screen.getAllByRole("button", { name: "Sign in" })[0]!);
+    expect(screen.getByRole("button", { name: "Listen as a guest" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Username"), "sam");
+    await userEvent.type(screen.getByLabelText("Password"), "nope");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("That username and password don't match.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Password"));
+    await userEvent.type(screen.getByLabelText("Password"), "secret1");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Rock Hour")).toBeInTheDocument();
+    expect(localStorage.getItem("djarr_key")).toBe("u1.abc.signature");
+    expect(screen.queryByText(/As a guest/)).not.toBeInTheDocument();
+
+    // Sign out: back to being a guest.
+    signedIn = false;
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText(/As a guest you can hear/)).toBeInTheDocument();
+    expect(localStorage.getItem("djarr_key")).toBeNull();
+    expect(b.calls.some((c) => c.path === "/api/logout")).toBe(true);
+  });
+
+  it("asks for an account when guests aren't allowed", async () => {
+    browserStubs();
+    radio({ visibility: "accounts", requiresPassword: true, signIn: "account", guests: false, you: "none" });
+    render(<Listen />);
+    expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Listen as a guest" })).not.toBeInTheDocument();
+  });
+
   it("switches to the AI channel, with lyrics and the genre blocks ahead", async () => {
     const { played } = browserStubs();
     radio(

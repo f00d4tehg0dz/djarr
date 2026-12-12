@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connect, unlock } from "./connect";
+import { channelsFor, connect, unlock } from "./connect";
 import { parseStationLink, streamUrlFor } from "./link";
 import { StationStore, stationId } from "./stations";
 
@@ -88,6 +88,30 @@ describe("connect", () => {
     expect(await connect({ url: "http://x", key: "good" }, f)).toMatchObject({ status: "ok" });
     expect(await unlock({ url: "http://x", key: null }, "letmein", f)).toEqual({ url: "http://x", key: "good" });
     expect(await unlock({ url: "http://x", key: null }, "nope", f)).toBeNull();
+  });
+
+  it("signs in with an account, or lets a guest in, on stations that say who you are", async () => {
+    const f = (async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      const key = (init?.headers as Record<string, string> | undefined)?.["x-djarr-key"];
+      if (u.endsWith("/api/station")) {
+        return Response.json({ ...station, requiresPassword: true, signIn: "account", guests: true, you: key === "u1.tok" ? "full" : "guest", talk: { enabled: true, name: "T", streamUrl: "http://x/stream/talk" } });
+      }
+      if (u.endsWith("/api/login")) {
+        const body = JSON.parse(String(init!.body));
+        return body.username === "sam" && body.password === "secret1" ? Response.json({ ok: true, key: "u1.tok" }) : Response.json({ error: "no" }, { status: 401 });
+      }
+      return new Response("nope", { status: 404 });
+    }) as typeof fetch;
+    const r = await connect({ url: "http://x", key: null }, f);
+    expect(r).toMatchObject({ status: "needs-password", info: { signIn: "account", guests: true } });
+    expect(await connect({ url: "http://x", key: "revoked" }, f)).toMatchObject({ status: "needs-password", ref: { key: null } });
+    expect(await unlock({ url: "http://x", key: null }, "secret1", f, "sam")).toEqual({ url: "http://x", key: "u1.tok" });
+    expect(await unlock({ url: "http://x", key: null }, "wrong", f, "sam")).toBeNull();
+    expect(await connect({ url: "http://x", key: "u1.tok" }, f)).toMatchObject({ status: "ok" });
+    if (r.status !== "needs-password") throw new Error("expected sign-in");
+    expect(channelsFor(r.info, true)).toEqual(["talk"]);
+    expect(channelsFor(r.info, false)).toEqual(["radio", "talk"]);
   });
 
   it("explains when the address isn't a djarr station", async () => {

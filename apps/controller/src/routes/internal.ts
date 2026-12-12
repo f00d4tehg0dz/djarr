@@ -1,13 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type { App } from "../app.js";
-import { listenerAllowed } from "../access.js";
+import { guestStream, tierOf } from "../access.js";
 
 /** Called by playout on every track change. */
 export function internalRoutes(server: FastifyInstance, app: App): void {
-  // nginx auth_request for /stream/ on private stations.
+  // nginx auth_request for /stream/: private and accounts stations, and guests.
   server.get("/internal/listener-auth", async (req, reply) => {
     const original = (req.headers["x-original-uri"] as string | undefined) ?? "";
-    const ok = listenerAllowed(req, app.settings.get().access, app.config.ADMIN_PASSWORD, original);
+    const tier = tierOf(req, app.gate(), original);
+    const ok = tier === "full" || (tier === "guest" && guestStream(original, [app.config.TALK_MOUNT, app.config.AI_MOUNT]));
     return reply.code(ok ? 204 : 401).send();
   });
 

@@ -29,6 +29,12 @@ export class Playout {
     await this.send("now", item);
   }
 
+  /** Talk channel: whether playout may fill gaps with library music (POST /talk/library). */
+  async setLibraryFiller(on: boolean): Promise<void> {
+    const res = await this.fetchImpl(`${this.baseUrl}/library`, { method: "POST", body: on ? "on" : "off", signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`playout answered ${res.status}`);
+  }
+
   private async send(path: string, item: QueueItem): Promise<void> {
     const res = await this.fetchImpl(`${this.baseUrl}/${path}`, {
       method: "POST",

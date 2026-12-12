@@ -10,6 +10,8 @@ import { localWeekMinute } from "../dj/schedule.js";
 import type { Episode, EpisodeRepo, ManifestItem } from "./episodes.js";
 import type { EpisodeProducer } from "./producer.js";
 import type { ShowTemplate, TalkSlot } from "./shows.js";
+import type { AiSong } from "../aimusic/repo.js";
+import { locked } from "../access.js";
 
 interface Logger {
   info(msg: string): void;
@@ -34,6 +36,8 @@ export interface TalkPrepared {
   artist: string;
   label: string | null;
   track: Track | null;
+  /** A song from the AI music channel, when the talk channel is keeping to djarr's own music. */
+  aiSong?: AiSong;
 }
 
 /**
@@ -89,6 +93,8 @@ export class TalkChannel {
   private pendingAir: string | null = null;
   private airedSlots = new Set<string>();
   private lastSweep = 0;
+  /** What playout was last told about library filler music, and when. */
+  private fillerSent: { on: boolean; at: number } | null = null;
 
   constructor(
     private deps: {
@@ -99,6 +105,8 @@ export class TalkChannel {
       playout: Playout;
       tracks: TrackRepo;
       library: Library;
+      /** A ready AI music song, for music breaks while guests can listen. */
+      aiSong?: () => AiSong | null;
       dir: string;
       log: Logger;
       now?: () => Date;
@@ -151,6 +159,7 @@ export class TalkChannel {
     try {
       const s = this.deps.settings.get();
       if (!s.talk.enabled) return;
+      await this.syncFiller();
       this.produceAhead();
       if (this.pendingAir) {
         const ep = this.deps.repo.get(this.pendingAir);
@@ -215,7 +224,11 @@ export class TalkChannel {
       const rerun = this.deps.settings.get().talk.reruns ? this.deps.repo.nextRerun(this.program?.episode.id ?? null) : undefined;
       this.program = null;
       if (rerun) this.begin(rerun, null);
-      else return; // playout plays music
+      else {
+        // Between shows playout plays library music, unless we're keeping to djarr's own.
+        if (this.ownMusicOnly()) await this.pushAiSong(null, cut);
+        return;
+      }
     }
     const p = this.program!;
     const item = p.episode.manifest!.items[p.next]!;
@@ -251,6 +264,8 @@ export class TalkChannel {
       };
       if (cut) await this.deps.playout.cut(queued);
       else await this.deps.playout.push(queued);
+    } else if (this.ownMusicOnly()) {
+      await this.pushAiSong({ episodeId: ep.id, show: m.showTitle, host }, cut);
     } else {
       const track = this.pickSong();
       if (!track) return; // empty library: go straight on to the next segment
@@ -260,6 +275,41 @@ export class TalkChannel {
       else await this.deps.playout.push(queued);
     }
     while (this.prepared.size > 50) this.prepared.delete(this.prepared.keys().next().value as string);
+  }
+
+  /**
+   * With guest listening on, everything on this channel has to be made by
+   * djarr: music breaks and the music between shows come from the AI music
+   * channel, and playout is told not to fall back to the library.
+   */
+  ownMusicOnly(): boolean {
+    const a = this.deps.settings.get().access;
+    return a.guests && locked(a);
+  }
+
+  private async syncFiller(): Promise<void> {
+    const on = !this.ownMusicOnly();
+    const last = this.fillerSent;
+    if (last && last.on === on && Date.now() - last.at < 60_000) return;
+    try {
+      await this.deps.playout.setLibraryFiller(on);
+      if (!last || last.on !== on) this.deps.log.info(`Talk: library music between shows ${on ? "on" : "off (guests can listen)"}`);
+    } catch (err) {
+      if (!last) this.deps.log.warn(`Talk: couldn't tell playout about library music (${(err as Error).message}). Update the playout image.`);
+    }
+    this.fillerSent = { on, at: Date.now() };
+  }
+
+  /** Queue an AI music song: a music break in a show, or between shows. With none ready, nothing plays. */
+  private async pushAiSong(show: { episodeId: string; show: string; host: string } | null, cut: boolean): Promise<void> {
+    const song = this.deps.aiSong?.() ?? null;
+    if (!song?.file) return;
+    const id = randomUUID();
+    const name = `${this.deps.settings.get().station.name} AI`;
+    this.prepared.set(id, { kind: "track", episodeId: show?.episodeId ?? "", show: show?.show ?? "", host: show?.host ?? "", title: song.title, artist: name, label: null, track: null, aiSong: song });
+    const queued = { path: song.file, meta: { djarr_kind: "track", djarr_id: id, djarr_channel: "talk", title: song.title, artist: name } };
+    if (cut) await this.deps.playout.cut(queued);
+    else await this.deps.playout.push(queued);
   }
 
   /** A song for a music break: not heard on this channel lately. */

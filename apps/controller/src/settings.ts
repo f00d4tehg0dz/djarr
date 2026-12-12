@@ -234,9 +234,20 @@ export const Settings = z.object({
     .prefault({}),
   access: z
     .object({
-      /** public: listed and open. unlisted: open to anyone with the link. private: listeners need the password. */
-      visibility: z.enum(["public", "unlisted", "private"]).default("unlisted"),
+      /**
+       * public: listed and open. unlisted: open to anyone with the link.
+       * private: listeners need the password. accounts: listeners sign in
+       * with an account made in the console.
+       */
+      visibility: z.enum(["public", "unlisted", "private", "accounts"]).default("unlisted"),
       listenerPassword: z.string().default(""),
+      /**
+       * Private and accounts stations: people who aren't signed in can still
+       * hear the talk shows and AI music, which are all made by djarr. The
+       * main station and the library stations stay locked. While this is on,
+       * the talk channel's music comes from the AI music channel, not the library.
+       */
+      guests: z.boolean().default(false),
     })
     .prefault({}),
   /** False until the setup wizard has been completed once. */

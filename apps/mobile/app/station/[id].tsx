@@ -3,6 +3,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Image, ScrollView, Text, View } from "react-native";
 import { ApiError, stationApi, type HistoryItem, type OnAir, type StationInfo } from "../../src/api";
+import { channelsFor } from "../../src/connect";
 import { streamUrlFor } from "../../src/link";
 import type { SavedStation } from "../../src/stations";
 import { stations } from "../../src/storage";
@@ -38,8 +39,18 @@ export default function StationScreen() {
   const refresh = useCallback(async () => {
     if (!api) return;
     try {
-      const [st, now, hist] = await Promise.all([info ? Promise.resolve(info) : api.station(), api.nowPlaying(), api.history(10)]);
+      const st = info ?? (await api.station());
       setInfo(st);
+      if (st.you === "guest" || st.you === "none") {
+        // Guests only get the talk and AI channels.
+        setChannel((c) => (c === "radio" ? channelsFor(st, true)[0] ?? "radio" : c));
+        if (st.you === "none") setProblem("This station needs you to sign in. Remove it and add it again.");
+        else setProblem(null);
+        if (st.talk?.enabled) setTalk(await api.talkNow());
+        if (st.ai?.enabled) setAi(await api.aiNow());
+        return;
+      }
+      const [now, hist] = await Promise.all([api.nowPlaying(), api.history(10)]);
       setProblem(null);
       const item = now.onAir;
       if (item) {
@@ -52,7 +63,7 @@ export default function StationScreen() {
       if (st.ai?.enabled) setAi(await api.aiNow());
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setProblem("This station's password has changed. Remove it and add it again.");
+        setProblem("This station's password has changed, or you were signed out. Remove it and add it again.");
       } else setProblem("Can't reach the station right now.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,7 +86,8 @@ export default function StationScreen() {
   const artist = talkOn ? talk?.onAir?.artist || "" : aiOn ? ai?.onAir?.artist || "" : onAir?.artist || host?.name || info?.dj || "";
   const artwork =
     aiOn && ai?.song?.cover && saved ? `${saved.url}${ai.song.cover}${saved.key ? `?key=${encodeURIComponent(saved.key)}` : ""}` : undefined;
-  const channels: Channel[] = ["radio", ...(info?.talk?.enabled ? (["talk"] as const) : []), ...(info?.ai?.enabled ? (["ai"] as const) : [])];
+  const guest = info?.you === "guest";
+  const channels: Channel[] = channelsFor(info, guest);
 
   // Keep the lock screen in step with what's on air.
   useEffect(() => {
@@ -144,6 +156,8 @@ export default function StationScreen() {
           ))}
         </View>
       )}
+
+      {guest && <Text style={[s.muted, { marginTop: 12, fontSize: 13 }]}>{t.guestNote}</Text>}
 
       {talkOn ? (
         <Card>
