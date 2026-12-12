@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Tuner } from "../components/tuner";
 import { api, HttpError, type HistoryItem, type OnAir, type Station } from "../api";
 import { strings, type Strings } from "../i18n";
+import { BACKEND, backendUrl } from "../backend";
 
 /** "radio" (the main station), "talk", "ai", or "station-N" for an extra music station. */
 type Channel = string;
@@ -29,8 +30,8 @@ function readVolume(): number {
 /** Cover art for whatever's on: the AI song's cover, or the library song's album art. */
 function artFor(item: OnAir | null | undefined): string | null {
   if (!item) return null;
-  if (item.aiSongId) return `/api/ai/songs/${item.aiSongId}/cover.png`;
-  if (item.trackId) return `/api/art/${item.trackId}`;
+  if (item.aiSongId) return backendUrl(`/api/ai/songs/${item.aiSongId}/cover.png`, { key: true });
+  if (item.trackId) return backendUrl(`/api/art/${item.trackId}`, { key: true });
   return null;
 }
 
@@ -96,7 +97,7 @@ export function Listen() {
       return;
     }
     void refresh();
-    const events = new EventSource("/api/events");
+    const events = new EventSource(backendUrl("/api/events", { key: true }));
     events.addEventListener("talk-on-air", (e) => {
       const item = JSON.parse((e as MessageEvent).data) as OnAir | null;
       if (item) setTalkOnAir(item);
@@ -356,12 +357,7 @@ function channelExists(s: Station, c: Channel): boolean {
   return c === "radio";
 }
 
-/**
- * Streams served by djarr's own edge (/stream/...) play from whatever address
- * this page was opened on, so a PUBLIC_URL set to a LAN IP (or http instead
- * of https) can't break listening through a domain or tunnel. Streams hosted
- * somewhere else are left alone.
- */
+
 /** The station a shared link points at, if any. */
 function linkedChannel(): Channel | null {
   return new URLSearchParams(location.search).get("station");
@@ -376,10 +372,17 @@ export function shareLink(c: Channel, here: string = location.href): string {
   return url.href;
 }
 
-export function viaThisSite(url: string): string {
+/**
+ * Streams served by djarr's own edge (/stream/...) play from whatever address
+ * this page was opened on, so a PUBLIC_URL set to a LAN IP (or http instead
+ * of https) can't break listening through a domain or tunnel. When the page
+ * is hosted on another site (VITE_DJARR_URL), they play from the djarr server
+ * that was built in instead. Streams hosted somewhere else are left alone.
+ */
+export function viaThisSite(url: string, backend: string = BACKEND): string {
   try {
     const u = new URL(url, location.href);
-    return u.pathname.startsWith("/stream/") ? `${u.pathname}${u.search}` : url;
+    return u.pathname.startsWith("/stream/") ? `${backend}${u.pathname}${u.search}` : url;
   } catch {
     return url;
   }
@@ -457,7 +460,7 @@ function History({ items }: { items: HistoryItem[] }) {
     <ol className="history with-art">
       {items.slice(0, 10).map((h, i) => (
         <li key={`${h.started_at}-${i}`}>
-          <Cover src={h.trackId ? `/api/art/${h.trackId}` : null} name={h.artist || h.title} className="thumb" />
+          <Cover src={h.trackId ? backendUrl(`/api/art/${h.trackId}`, { key: true }) : null} name={h.artist || h.title} className="thumb" />
           <span className="history-text">
             <span className="history-title">{h.title}</span>
             {h.artist && <span className="muted">{h.artist}</span>}
@@ -692,7 +695,7 @@ function AiPanel({ t, playing, live, onLive }: { t: Strings; playing: boolean; l
           <ul className="album-grid">
             {album.songs.map((song) => (
               <li key={song.id} className={live?.aiSongId === song.id ? "now" : ""}>
-                <img src={song.cover} alt="" loading="lazy" />
+                <img src={backendUrl(song.cover, { key: true })} alt="" loading="lazy" />
                 <span className="album-title">{song.title}</span>
                 <span className="muted">{song.genre}</span>
               </li>

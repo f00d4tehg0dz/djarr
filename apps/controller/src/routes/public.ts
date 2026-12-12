@@ -59,7 +59,7 @@ export function publicRoutes(server: FastifyInstance, app: App): void {
       djBio: host.bio,
       show: host.show,
       streamUrl: app.config.streamUrl,
-      shareUrl: app.config.PUBLIC_URL,
+      shareUrl: app.config.playerUrl,
       requestsEnabled: s.requests.enabled,
       visibility: s.access.visibility,
       requiresPassword: s.access.visibility === "private" && s.access.listenerPassword !== "",
@@ -214,6 +214,8 @@ export function publicRoutes(server: FastifyInstance, app: App): void {
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {
+      // Keep the CORS headers set earlier, for a player hosted on another site.
+      ...(reply.getHeaders() as Record<string, string>),
       "content-type": "text/event-stream",
       "cache-control": "no-cache, no-transform",
       connection: "keep-alive",

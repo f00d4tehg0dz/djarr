@@ -33,6 +33,15 @@ There are two places settings live:
 | `HTTPS_PORT` | Defaults to `443` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token for `--profile tunnel` |
 
+### Web player hosted somewhere else
+
+Only if you put the web player on Vercel (or any static host) and keep the server on a VPS. See [vercel.md](vercel.md).
+
+| Variable | What it is |
+| --- | --- |
+| `PLAYER_URL` | Where the player lives, e.g. `https://djarr.vercel.app`. Share links and the QR code point here, and that site is allowed to call the API. |
+| `CORS_ORIGINS` | More sites allowed to call the API, comma separated. `*` matches anything, e.g. `https://djarr-*.vercel.app` for preview deployments. |
+
 See [sharing.md](sharing.md).
 
 ### Seeded on first start

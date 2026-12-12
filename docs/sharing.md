@@ -53,6 +53,10 @@ docker compose --profile tunnel up -d
 
 Nginx Proxy Manager, Traefik, Caddy, whatever you already use. Point it at the edge port. The one thing to watch: **turn off response buffering** for `/stream/` and `/api/events`, otherwise the audio stutters and live updates lag.
 
+## Player on Vercel
+
+If you'd rather host the web player on Vercel and keep the server on a VPS, that works too. See [vercel.md](vercel.md).
+
 ## What's never exposed
 
 The controller and Icecast are never published directly. Icecast's admin pages and the internal playout callbacks are blocked at the edge.
