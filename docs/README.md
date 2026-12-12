@@ -6,6 +6,7 @@
 - [Music sources](music-sources.md): folders, Navidrome, Jellyfin, Plex
 - [Sharing and HTTPS](sharing.md): private stations, Let's Encrypt, Cloudflare Tunnel, reverse proxies
 - [TrueNAS SCALE](truenas.md)
+- [Web player on Vercel](vercel.md): player on Vercel, server on a VPS
 - [Mobile app](mobile.md)
 - [API reference](api.md)
 - [Architecture](architecture.md)

@@ -70,6 +70,7 @@ Go to http://localhost/admin, sign in, and the setup wizard walks you through th
 - [Music sources](docs/music-sources.md)
 - [Sharing and HTTPS](docs/sharing.md)
 - [TrueNAS SCALE](docs/truenas.md)
+- [Web player on Vercel](docs/vercel.md)
 - [Mobile app](docs/mobile.md)
 - [API reference](docs/api.md)
 - [Architecture](docs/architecture.md)

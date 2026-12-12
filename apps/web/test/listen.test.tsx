@@ -217,6 +217,9 @@ describe("stream address", () => {
     expect(viaThisSite("https://192.168.50.80:38480/stream/talk")).toBe("/stream/talk");
     expect(viaThisSite("http://radio.test/stream/radio")).toBe("/stream/radio");
     expect(viaThisSite("https://cdn.example.com/live.mp3")).toBe("https://cdn.example.com/live.mp3");
+    // Web app hosted elsewhere (Vercel): streams come from the djarr server it was built for.
+    expect(viaThisSite("http://192.168.50.80:8480/stream/radio?x=1", "https://radio.example.com")).toBe("https://radio.example.com/stream/radio?x=1");
+    expect(viaThisSite("https://cdn.example.com/live.mp3", "https://radio.example.com")).toBe("https://cdn.example.com/live.mp3");
   });
 });
 

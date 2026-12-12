@@ -1,3 +1,5 @@
+import { BACKEND, backendUrl, listenerKey, remoteBackend } from "./backend";
+
 export interface Station {
   name: string;
   tagline: string;
@@ -273,11 +275,28 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * fetch() against the djarr server. A web app hosted on another site that
+ * can't reach the server at all (wrong VITE_DJARR_URL, server down, or the
+ * server not allowing this site) gets one plain message instead of "Failed to fetch".
+ */
+async function reach(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(backendUrl(path), init);
+  } catch (e) {
+    if (!remoteBackend) throw e;
+    throw new HttpError(0, `Can't reach the djarr server at ${BACKEND}. Check it's up, and that its PLAYER_URL (or CORS_ORIGINS) includes ${location.origin}.`);
+  }
+}
+
 async function call<T>(path: string, init: RequestInit = {}, adminPassword?: string): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   if (init.body && !headers["content-type"]) headers["content-type"] = "application/json";
   if (adminPassword) headers.authorization = `Bearer ${adminPassword}`;
-  const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
+  // On another site the listener cookie doesn't come along, so send the key as a header.
+  const key = remoteBackend ? listenerKey() : "";
+  if (key) headers["x-djarr-key"] = key;
+  const res = await reach(path, { ...init, headers, credentials: "same-origin" });
   const text = await res.text();
   let body: { error?: string } & Record<string, unknown> = {};
   if (text) {
@@ -378,7 +397,7 @@ export function adminApi(password: string) {
     deleteClip: (name: string) => a<{ ok: boolean }>(`/api/admin/voices/clips/${encodeURIComponent(name)}`, { method: "DELETE" }),
     /** A short sample in the given voice, as a URL the page can play. */
     previewVoice: async (engine: string, voice: string) => {
-      const res = await fetch("/api/admin/voices/preview", {
+      const res = await reach("/api/admin/voices/preview", {
         method: "POST",
         headers: { authorization: `Bearer ${password}`, "content-type": "application/json" },
         body: JSON.stringify({ engine, voice }),
@@ -390,14 +409,14 @@ export function adminApi(password: string) {
     aiTrial: () => a<EngineTrial>("/api/admin/ai/engine/trial"),
     /** The finished test song, as a URL the page can play. */
     aiTrialAudio: async () => {
-      const res = await fetch("/api/admin/ai/engine/trial.mp3", { headers: { authorization: `Bearer ${password}` } });
+      const res = await reach("/api/admin/ai/engine/trial.mp3", { headers: { authorization: `Bearer ${password}` } });
       if (!res.ok) throw new HttpError(res.status, "No test song yet.");
       return URL.createObjectURL(await res.blob());
     },
     backups: () => a<{ items: { name: string; bytes: number; createdAt: string }[] }>("/api/admin/backups"),
     /** Download a backup file (fresh when no name is given) and hand it to the browser. */
     downloadBackup: async (name?: string) => {
-      const res = await fetch(name ? `/api/admin/backups/${encodeURIComponent(name)}` : "/api/admin/backup", { headers: { authorization: `Bearer ${password}` } });
+      const res = await reach(name ? `/api/admin/backups/${encodeURIComponent(name)}` : "/api/admin/backup", { headers: { authorization: `Bearer ${password}` } });
       if (!res.ok) throw new HttpError(res.status, `Backup failed (${res.status})`);
       const blob = await res.blob();
       const file = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? name ?? "djarr.db";

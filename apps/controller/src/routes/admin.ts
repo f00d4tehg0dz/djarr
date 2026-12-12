@@ -162,7 +162,7 @@ export function adminRoutes(server: FastifyInstance, app: App): void {
       const q = key ? `?key=${key}` : "";
       return {
         visibility: s.access.visibility,
-        playerUrl: `${base}/${q}`,
+        playerUrl: `${app.config.playerUrl}/${q}`,
         streamUrl: `${app.config.streamUrl}${q}`,
         playlistUrl: `${base}/listen.m3u${q}`,
         appLink: `djarr://add?url=${encodeURIComponent(base)}${key ? `&key=${key}` : ""}`,

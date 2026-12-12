@@ -27,6 +27,9 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
+      # Only when the web player is hosted somewhere else, e.g. Vercel (docs/vercel.md).
+      PLAYER_URL: ${PLAYER_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       STREAM_MOUNT: radio
       PLAYOUT_URL: http://playout:8010
       VOICE_URL: http://voice:8020

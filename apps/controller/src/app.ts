@@ -25,6 +25,7 @@ import { EventHub } from "./events.js";
 import { TrackRepo } from "./library/tracks.js";
 import { Library } from "./library/index.js";
 import { Playout } from "./playout.js";
+import { cors } from "./cors.js";
 import { adminRoutes } from "./routes/admin.js";
 import { internalRoutes } from "./routes/internal.js";
 import { publicRoutes } from "./routes/public.js";
@@ -158,6 +159,7 @@ export async function buildApp(config: Config, opts: BuildOptions = {}): Promise
       }),
   };
 
+  cors(server, config.corsOrigins);
   publicRoutes(server, app);
   adminRoutes(server, app);
   internalRoutes(server, app);
