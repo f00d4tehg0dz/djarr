@@ -39,7 +39,7 @@ end
 
 # Report every new item to the controller so it can track "on air".
 def report(m) =
-  payload = json()
+  payload = json.object()
   list.iter(fun (kv) -> payload.add(fst(kv), snd(kv)), m)
   try
     r = http.post(

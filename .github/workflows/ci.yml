@@ -52,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Type-check the Liquidsoap script
-        run: docker run --rm -v "$PWD/services/playout:/s" savonet/liquidsoap:v2.4.0 liquidsoap --check /s/radio.liq
+        run: docker run --rm -v "$PWD/services/playout:/s" savonet/liquidsoap:v2.4.7 liquidsoap --check /s/radio.liq
       - name: Check the edge nginx config
         run: |
           docker build -t edge deploy/edge

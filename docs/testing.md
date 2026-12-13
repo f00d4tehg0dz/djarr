@@ -23,7 +23,7 @@ pnpm typecheck
 cd services/voice && pip install -r requirements-dev.txt && python -m pytest
 
 # check the Liquidsoap script
-docker run --rm -v "$PWD/services/playout:/s" savonet/liquidsoap:v2.4.0 liquidsoap --check /s/radio.liq
+docker run --rm -v "$PWD/services/playout:/s" savonet/liquidsoap:v2.4.7 liquidsoap --check /s/radio.liq
 ```
 
 Run one file or one test while you work:
