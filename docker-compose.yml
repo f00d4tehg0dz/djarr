@@ -11,12 +11,23 @@
 
 name: djarr
 
+# Every service: restart on crash, and keep at most 3 x 10 MB of logs (Docker
+# keeps everything otherwise). Each service also has a memory ceiling, so a
+# leak gets that one container restarted instead of starving the host.
+# Override any of them in .env, e.g. ACESTEP_MEM=24g.
 x-restart: &restart
   restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
 
 services:
   controller:
     <<: *restart
+    mem_limit: ${CONTROLLER_MEM:-1g}
     build:
       context: .
       dockerfile: apps/controller/Dockerfile
@@ -60,6 +71,7 @@ services:
 
   playout:
     <<: *restart
+    mem_limit: ${PLAYOUT_MEM:-1536m}
     build: services/playout
     image: ghcr.io/f00d4tehg0dz/djarr-playout:${DJARR_VERSION:-latest}
     environment:
@@ -83,6 +95,7 @@ services:
 
   icecast:
     <<: *restart
+    mem_limit: ${ICECAST_MEM:-256m}
     image: libretime/icecast:2.4.4
     environment:
       ICECAST_SOURCE_PASSWORD: ${ICECAST_SOURCE_PASSWORD}
@@ -94,6 +107,7 @@ services:
 
   voice:
     <<: *restart
+    mem_limit: ${VOICE_MEM:-3g}
     build: services/voice
     image: ghcr.io/f00d4tehg0dz/djarr-voice:${DJARR_VERSION:-latest}
     environment:
@@ -111,6 +125,7 @@ services:
   # chatterbox-intel (Arc). Models download into the models volume on first use.
   chatterbox:
     <<: *restart
+    mem_limit: ${CHATTERBOX_MEM:-8g}
     profiles: [chatterbox]
     build: services/chatterbox
     image: ghcr.io/f00d4tehg0dz/djarr-chatterbox:${DJARR_VERSION:-latest}
@@ -122,6 +137,7 @@ services:
 
   chatterbox-nvidia:
     <<: *restart
+    mem_limit: ${CHATTERBOX_MEM:-8g}
     profiles: [chatterbox-nvidia]
     build:
       context: services/chatterbox
@@ -146,6 +162,7 @@ services:
 
   chatterbox-intel:
     <<: *restart
+    mem_limit: ${CHATTERBOX_MEM:-8g}
     profiles: [chatterbox-intel]
     build:
       context: services/chatterbox
@@ -163,6 +180,7 @@ services:
   # Serves HTTPS automatically once a certificate for DJARR_DOMAIN exists.
   edge:
     <<: *restart
+    mem_limit: ${EDGE_MEM:-256m}
     build: deploy/edge
     image: ghcr.io/f00d4tehg0dz/djarr-edge:${DJARR_VERSION:-latest}
     ports:
@@ -178,6 +196,7 @@ services:
   # Gets and renews a Let's Encrypt certificate for DJARR_DOMAIN.
   certbot:
     <<: *restart
+    mem_limit: 256m
     image: certbot/certbot:latest
     profiles: [tls]
     entrypoint: ["/bin/sh", "-c"]
@@ -199,6 +218,7 @@ services:
   # In the Cloudflare dashboard, point the tunnel's public hostname at http://edge:80.
   cloudflared:
     <<: *restart
+    mem_limit: 256m
     image: cloudflare/cloudflared:latest
     profiles: [tunnel]
     command: ["tunnel", "--no-autoupdate", "run"]
@@ -211,6 +231,9 @@ services:
   # into the acestep volume. Renders at night; see the console's AI music page.
   acestep:
     <<: *restart
+    mem_limit: ${ACESTEP_MEM:-16g}
+    # First in line for the kernel's OOM killer if RAM still runs out.
+    oom_score_adj: 500
     profiles: [aimusic]
     build:
       context: https://github.com/ace-step/ACE-Step-1.5.git#${ACESTEP_REF:-v0.1.8}
@@ -237,6 +260,9 @@ services:
   # the one above: docker compose --profile aimusic-intel up -d
   acestep-intel:
     <<: *restart
+    mem_limit: ${ACESTEP_MEM:-16g}
+    # First in line for the kernel's OOM killer if RAM still runs out.
+    oom_score_adj: 500
     profiles: [aimusic-intel]
     image: ghcr.io/f00d4tehg0dz/djarr-acestep-xpu:latest
     environment:
@@ -255,6 +281,7 @@ services:
 
   ollama:
     <<: *restart
+    mem_limit: ${OLLAMA_MEM:-12g}
     image: ollama/ollama:latest
     profiles: [ollama]
     volumes:

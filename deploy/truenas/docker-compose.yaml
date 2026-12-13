@@ -18,10 +18,27 @@ x-secrets:
   internal-token: &internal-token CHANGE-any-random-string
   source-password: &source-password CHANGE-source-password
 
+# Docker keeps every line a container prints, forever, unless it's told not
+# to. This caps each container at 3 x 10 MB of logs.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Every service gets a memory ceiling (mem_limit). If something leaks, Docker
+# kills and restarts that one container instead of the whole NAS running out
+# of RAM and locking up. The numbers are roomy; `docker stats` shows what each
+# one really uses if you want to tighten or loosen them.
+
 services:
   controller:
     image: ghcr.io/f00d4tehg0dz/djarr-controller:latest
     restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    pids_limit: 256
+    logging: *logging
     environment:
       ADMIN_PASSWORD: CHANGE-admin-password
       INTERNAL_TOKEN: *internal-token
@@ -49,6 +66,10 @@ services:
   playout:
     image: ghcr.io/f00d4tehg0dz/djarr-playout:latest
     restart: unless-stopped
+    init: true
+    mem_limit: 1536m
+    pids_limit: 512
+    logging: *logging
     environment:
       CONTROLLER_URL: http://controller:8080
       INTERNAL_TOKEN: *internal-token
@@ -64,6 +85,9 @@ services:
   icecast:
     image: libretime/icecast:2.4.4
     restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 256
+    logging: *logging
     environment:
       ICECAST_SOURCE_PASSWORD: *source-password
       ICECAST_ADMIN_PASSWORD: CHANGE-admin-password
@@ -73,6 +97,10 @@ services:
   voice:
     image: ghcr.io/f00d4tehg0dz/djarr-voice:latest
     restart: unless-stopped
+    init: true
+    mem_limit: 3g
+    pids_limit: 256
+    logging: *logging
     environment:
       PUID: "568"
       PGID: "568"
@@ -89,6 +117,9 @@ services:
   # chatterbox:
   #   image: ghcr.io/f00d4tehg0dz/djarr-chatterbox:latest
   #   restart: unless-stopped
+  #   init: true
+  #   mem_limit: 8g
+  #   logging: *logging
   #   environment:
   #     PUID: "568"
   #     PGID: "568"
@@ -102,6 +133,9 @@ services:
   # chatterbox:
   #   image: ghcr.io/f00d4tehg0dz/djarr-chatterbox-xpu:latest
   #   restart: unless-stopped
+  #   init: true
+  #   mem_limit: 8g
+  #   logging: *logging
   #   devices:
   #     - /dev/dri:/dev/dri
   #   volumes:
@@ -110,6 +144,9 @@ services:
   edge:
     image: ghcr.io/f00d4tehg0dz/djarr-edge:latest
     restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 256
+    logging: *logging
     ports:
       - "8480:80"
     depends_on: [controller, icecast]
@@ -123,6 +160,11 @@ services:
   # acestep:
   #   image: ghcr.io/f00d4tehg0dz/djarr-acestep-xpu:latest
   #   restart: unless-stopped
+  #   init: true
+  #   mem_limit: 16g
+  #   # If memory runs short anyway, the kernel picks this one to kill first.
+  #   oom_score_adj: 500
+  #   logging: *logging
   #   environment:
   #     ACESTEP_CONFIG_PATH: acestep-v15-turbo
   #     ACESTEP_LM_MODEL_PATH: acestep-5Hz-lm-0.6B
@@ -137,6 +179,10 @@ services:
   # acestep:
   #   image: djarr-acestep
   #   restart: unless-stopped
+  #   init: true
+  #   mem_limit: 16g
+  #   oom_score_adj: 500
+  #   logging: *logging
   #   environment:
   #     ACESTEP_MODE: api
   #     ACESTEP_CONFIG_PATH: acestep-v15-turbo
