@@ -20,6 +20,9 @@ interface Logger {
 
 type Plan = { title: string; callers: Caller[]; topics: string[] };
 
+/** Thrown inside produce() when new episodes get paused part way through a scheduled one. */
+class Paused extends Error {}
+
 const SPEEDS = [1, 0.94, 1.06, 0.9, 1.1, 0.97, 1.03];
 
 /**
@@ -232,7 +235,7 @@ export class EpisodeProducer {
     const ep = this.deps.repo.create(show.id, show.title, slotKey);
     if (ep.status !== "queued") return ep.id;
     this.busy++;
-    const job = this.chain.then(() => this.produce(ep.id, show)).finally(() => this.busy--);
+    const job = this.chain.then(() => this.produce(ep.id, show, slotKey)).finally(() => this.busy--);
     this.chain = job.catch(() => undefined);
     return ep.id;
   }
@@ -259,13 +262,18 @@ export class EpisodeProducer {
     return null;
   }
 
-  private async produce(id: string, show: ShowTemplate): Promise<void> {
+  private async produce(id: string, show: ShowTemplate, slotKey: string | null = null): Promise<void> {
     const { repo, log } = this.deps;
     const s = this.deps.settings.get();
     const pack = languagePack(s.station.language);
     const dir = join(this.deps.dir, id);
     let stage = "the brain";
+    // Pausing new episodes stops scheduled ones, even half made. One you asked for with "Make one" still gets finished.
+    const checkPaused = () => {
+      if (slotKey && !this.deps.settings.get().talk.makeEpisodes) throw new Paused();
+    };
     try {
+      checkPaused();
       const brain = this.deps.brain();
       if (!brain) throw new Error("The talk channel needs a brain (a language model). Set one up under Brain.");
       // Imported clips carry tags; the show's voiceTags pick from them.
@@ -296,6 +304,7 @@ export class EpisodeProducer {
 
       const segments = show.format === "call-in" ? plan.callers : plan.topics;
       for (const [i, seg] of segments.entries()) {
+        checkPaused();
         repo.update(id, { progress: `Writing ${show.format === "call-in" ? "call" : "segment"} ${i + 1} of ${segments.length}` });
         const caller = typeof seg === "string" ? null : seg;
         const prompt = caller ? callPrompt(show, pack, caller, i + 1, segments.length, style) : topicPrompt(show, pack, seg as string, i + 1, segments.length, style);
@@ -324,6 +333,7 @@ export class EpisodeProducer {
       for (const [i, part] of parts.entries()) {
         const clips: Uint8Array[] = [];
         for (const line of part.lines) {
+          checkPaused();
           lineNo++;
           if (lineNo % 5 === 1) repo.update(id, { progress: `Recording line ${lineNo} of ${totalLines}` });
           const { choice, speed } = casting.for(line, part.callerIndex);
@@ -355,6 +365,13 @@ export class EpisodeProducer {
       repo.update(id, { status: "ready", progress: null, manifest });
       log.info(`Talk: "${show.title}: ${plan.title}" is ready (${Math.round(talkSeconds / 60)} min of talk, ${songs} songs).`);
     } catch (err) {
+      if (err instanceof Paused) {
+        // Dropped, not failed, so it gets made again if you switch new episodes back on before its slot.
+        repo.delete(id);
+        log.info(`Talk: stopped making "${show.title}" (new episodes are paused).`);
+        await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+        return;
+      }
       const why = describeError(err, stage);
       repo.update(id, { status: "failed", progress: null, error: why });
       log.warn(`Talk: episode of "${show.title}" failed: ${why}`);

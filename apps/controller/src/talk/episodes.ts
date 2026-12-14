@@ -124,13 +124,13 @@ export class EpisodeRepo {
   }
 
   /** The ready episode that has waited longest for a repeat (never-aired first). */
-  nextRerun(exclude: string | null): Episode | undefined {
+  nextRerun(exclude: string | null, showId: string | null = null): Episode | undefined {
     const r = this.db
       .prepare(
-        `SELECT * FROM talk_episodes WHERE status = 'ready' AND id IS NOT ?
+        `SELECT * FROM talk_episodes WHERE status = 'ready' AND id IS NOT ? AND (? IS NULL OR show_id = ?)
          ORDER BY last_aired_at IS NOT NULL, last_aired_at ASC, created_at DESC LIMIT 1`,
       )
-      .get(exclude) as Row | undefined;
+      .get(exclude, showId, showId) as Row | undefined;
     return r ? toEpisode(r) : undefined;
   }
 

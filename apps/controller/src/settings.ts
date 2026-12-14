@@ -184,6 +184,12 @@ export const Settings = z.object({
       enabled: z.boolean().default(false),
       shows: z.array(ShowTemplate).default([CALL_IN_SHOW]),
       schedule: z.array(TalkSlot).default([{ days: [0, 1, 2, 3, 4, 5, 6], start: "22:00", showId: CALL_IN_SHOW.id }]),
+      /**
+       * Make new episodes for the schedule. Off = nothing new gets written or
+       * recorded (voicing on CPU is heavy); scheduled slots air an episode of
+       * that show you already have instead, and "Make one" still works.
+       */
+      makeEpisodes: z.boolean().default(true),
       /** Between shows, replay recent episodes. Off = music. */
       reruns: z.boolean().default(true),
       /** Start writing an episode this many hours before its slot. */
