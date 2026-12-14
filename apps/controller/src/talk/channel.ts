@@ -81,6 +81,7 @@ export function occurrences(
  * The talk channel. Produces episodes ahead of their slots, airs them on
  * time (talk segments with music in between), and fills the gaps with
  * reruns. If nothing is ready, playout falls back to music on its own.
+ * With new episodes paused it makes nothing and airs what it has.
  */
 export class TalkChannel {
   readonly prepared = new Map<string, TalkPrepared>();
@@ -190,6 +191,7 @@ export class TalkChannel {
   /** Make sure every slot in the look-ahead window has an episode on the way. */
   produceAhead(): void {
     const s = this.deps.settings.get();
+    if (!s.talk.makeEpisodes) return;
     for (const occ of this.schedule(s.talk.produceAheadHours)) {
       if (!this.deps.repo.forSlot(occ.key)) {
         this.deps.log.info(`Talk: producing "${occ.show.title}" for ${occ.start.toISOString()}`);
@@ -213,6 +215,13 @@ export class TalkChannel {
       if (ep?.status === "ready") {
         this.airedSlots.add(live.key);
         return { episode: ep, slotKey: live.key };
+      }
+      // New episodes are paused: the slot gets one of this show's episodes we already have.
+      if (!ep && !this.deps.settings.get().talk.makeEpisodes) {
+        // (Not the one already playing: if that's the only one, it just carries on.)
+        const old = repo.nextRerun(this.program?.episode.id ?? null, live.show.id);
+        this.airedSlots.add(live.key);
+        if (old) return { episode: old, slotKey: null };
       }
     }
     return null;

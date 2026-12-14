@@ -150,7 +150,8 @@ export async function runChecks(app: App, fetchImpl: typeof fetch = fetch): Prom
     if (!ready && lastFailed) return { id: "talk", name: "Talk channel", level: "bad", detail: `No episode is ready. The last one failed: ${lastFailed.error ?? "unknown error"}`, fix: "Fix the cause above, then Make an episode under Talk shows." };
     if (!ready) return { id: "talk", name: "Talk channel", level: "warn", detail: "No episode is ready yet, so the channel plays music.", fix: "Make an episode under Talk shows." };
     const airing = app.talk.nowAiring();
-    return { id: "talk", name: "Talk channel", level: "ok", detail: `${ready} episode${ready === 1 ? "" : "s"} ready${airing ? `; on air: ${airing.title}` : ""}.` };
+    const paused = s.talk.makeEpisodes ? "" : " New episodes are paused.";
+    return { id: "talk", name: "Talk channel", level: "ok", detail: `${ready} episode${ready === 1 ? "" : "s"} ready${airing ? `; on air: ${airing.title}` : ""}.${paused}` };
   };
 
   const music = async (): Promise<Check> => {

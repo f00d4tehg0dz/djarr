@@ -275,7 +275,7 @@ export interface Settings {
   schedule: Slot[];
   news: { enabled: boolean; everyMinutes: number; maxHeadlines: number; feeds: string[] };
   imaging: { jingles: boolean; jingleEvery: number; beds: boolean; bedLevelDb: number };
-  talk: { enabled: boolean; shows: ShowTemplate[]; schedule: TalkSlot[]; reruns: boolean; produceAheadHours: number; keepEpisodes: number };
+  talk: { enabled: boolean; shows: ShowTemplate[]; schedule: TalkSlot[]; makeEpisodes: boolean; reruns: boolean; produceAheadHours: number; keepEpisodes: number };
   aiMusic: AiMusic;
   stations: MusicStation[];
   art: { online: boolean };

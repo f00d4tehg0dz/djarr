@@ -114,6 +114,13 @@ export function TalkSection({ s, set, put, admin, saveFirst }: SectionProps) {
         Episodes are written by your brain and voiced on this machine ahead of time, then aired on schedule with music between
         segments. Every character and caller is invented, and shows say on air that they are entertainment.
       </p>
+      <Check label="Make new episodes for the schedule" value={talk.makeEpisodes} onChange={(makeEpisodes) => set("talk", { makeEpisodes })} />
+      {!talk.makeEpisodes && (
+        <p className="muted" style={{ marginTop: 0 }}>
+          Paused. Nothing new gets written or recorded, so the voice engine stays idle. Each show's slot airs one of its episodes you
+          already have, and Make one below still works.
+        </p>
+      )}
       <Check label="Replay recent episodes between shows (otherwise music)" value={talk.reruns} onChange={(reruns) => set("talk", { reruns })} />
       <details className="more">
         <summary>More settings</summary>

@@ -92,6 +92,8 @@ On the player, the talk channel shows the show and who's on it up top, what's be
 
 At airtime it cuts straight in on the talk stream (it doesn't wait for the song that's playing to end). Between shows the channel replays recent episodes, or plays music if you turn reruns off. Under **Episodes** you can read any script, put one on air right now, or delete it. An episode that's still being made shows how far along it is ("Writing call 3 of 5…"), and a failed one shows why.
 
+Making episodes is the heavy part. With Chatterbox on CPU it'll happily eat every core while it records. If that's a problem on your box, untick **Make new episodes for the schedule** under Talk shows. The channel keeps running: nothing new gets written or recorded (one that's half made gets dropped), and each show's slot airs one of its episodes you already have, the one that's waited longest for a repeat. **Make one** still works when you want a fresh episode. Tick it again and the schedule picks back up.
+
 ### Show templates
 
 ![Show templates](assets/screenshots/talk-templates.png)

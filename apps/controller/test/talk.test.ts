@@ -371,3 +371,49 @@ describe("talk channel", () => {
     expect(one.transcript[0].label).toBe("Opening");
   });
 });
+
+describe("pausing new episodes", () => {
+  const slotAt = (minutesFromNow: number) => {
+    const at = new Date(Date.now() + minutesFromNow * 60_000);
+    return { days: [at.getUTCDay()], start: `${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}`, showId: CALL_IN_SHOW.id };
+  };
+
+  it("makes nothing for the schedule while paused, and picks back up when switched on", async () => {
+    const t = await talkStation({ brain: true });
+    t.app.settings.update({ talk: { makeEpisodes: false, schedule: [slotAt(120)] } });
+    t.app.talk.produceAhead();
+    await t.app.producer.idle();
+    expect(t.app.episodes.list()).toHaveLength(0);
+    expect(t.synth).toHaveLength(0);
+    t.app.settings.update({ talk: { makeEpisodes: true } });
+    t.app.talk.produceAhead();
+    await t.app.producer.idle();
+    expect(t.app.episodes.list()).toHaveLength(1);
+  });
+
+  it("drops a scheduled episode that's half made, but finishes one you asked for", async () => {
+    const t = await talkStation({ brain: true });
+    t.app.settings.update({ talk: { schedule: [slotAt(120)] } });
+    const manual = t.app.producer.enqueue(CALL_IN_SHOW);
+    t.app.talk.produceAhead();
+    // Pause as soon as the scheduled one starts recording.
+    const slot = () => t.app.episodes.list().find((e) => e.slotKey);
+    for (let i = 0; i < 500 && slot()?.status !== "rendering"; i++) await new Promise((r) => setTimeout(r, 2));
+    expect(slot()?.status).toBe("rendering");
+    t.app.settings.update({ talk: { makeEpisodes: false } });
+    await t.app.producer.idle();
+    expect(t.app.episodes.get(manual)!.status).toBe("ready");
+    expect(slot()).toBeUndefined();
+  });
+
+  it("airs an episode of that show you already have when its slot comes up", async () => {
+    const t = await talkStation({ brain: true });
+    const old = t.app.producer.enqueue(CALL_IN_SHOW);
+    await t.app.producer.idle();
+    t.app.settings.update({ talk: { makeEpisodes: false, reruns: false, schedule: [slotAt(-1)] } });
+    await t.app.talk.tick();
+    expect(t.app.episodes.list()).toHaveLength(1);
+    expect(t.app.talk.nowAiring()?.episodeId).toBe(old);
+    expect(t.pushed[0]!.url).toBe("/talk/now");
+  });
+});
