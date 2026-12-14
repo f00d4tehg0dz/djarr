@@ -36,6 +36,47 @@ KOKORO_VOICES_URL = os.environ.get(
 )
 
 
+def cpu_threads(env: str = "VOICE_THREADS", default_max: int = 4) -> int:
+    """How many cores one line of speech may use.
+
+    onnxruntime and torch default to every core on the host, and a container
+    sees all of them (its CPU limit doesn't count). On a big NAS that meant
+    Kokoro spreading each line over 16+ busy-spinning threads. A few cores
+    read a line nearly as fast. Set VOICE_THREADS to change it.
+    """
+    try:
+        wanted = int(os.environ.get(env, "0"))
+    except ValueError:
+        wanted = 0
+    if wanted > 0:
+        return wanted
+    try:
+        cores = len(os.sched_getaffinity(0))
+    except AttributeError:
+        cores = os.cpu_count() or 1
+    # A Docker CPU limit (cpus:) shows up as a cgroup quota, not as fewer cores.
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            cores = min(cores, max(1, int(int(quota) / int(period))))
+    except (OSError, ValueError):
+        pass
+    return max(1, min(default_max, cores))
+
+
+def onnx_session(model: Path):
+    """An onnxruntime session on the CPU that keeps to cpu_threads() and
+    doesn't spin idle threads between steps."""
+    import onnxruntime as rt
+
+    opts = rt.SessionOptions()
+    opts.intra_op_num_threads = cpu_threads()
+    opts.inter_op_num_threads = 1
+    opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
+    return rt.InferenceSession(str(model), sess_options=opts, providers=["CPUExecutionProvider"])
+
+
 @dataclass
 class SpeechRequest:
     text: str
@@ -124,6 +165,8 @@ class PiperEngine:
                 target.mkdir(parents=True, exist_ok=True)
                 download_voice(voice, target)
             loaded = PiperVoice.load(str(model))
+            # Piper builds its session with onnxruntime's defaults (all cores); swap in ours.
+            loaded.session = onnx_session(model)
             self._voices[voice] = loaded
             return loaded
 
@@ -183,7 +226,7 @@ class KokoroEngine:
                     _download(KOKORO_MODEL_URL, model)
                 if not voices.exists():
                     _download(KOKORO_VOICES_URL, voices)
-                self._model = Kokoro(str(model), str(voices))
+                self._model = Kokoro.from_session(onnx_session(model), str(voices))
             return self._model
 
     def synthesize(self, req: SpeechRequest) -> bytes:

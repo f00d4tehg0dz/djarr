@@ -26,7 +26,8 @@ x-logging: &logging
     max-size: "10m"
     max-file: "3"
 
-# Every service gets a memory ceiling (mem_limit). If something leaks, Docker
+# Every service gets a memory ceiling (mem_limit) and a CPU ceiling (cpus,
+# in cores). If something leaks, Docker
 # kills and restarts that one container instead of the whole NAS running out
 # of RAM and locking up. The numbers are roomy; `docker stats` shows what each
 # one really uses if you want to tighten or loosen them.
@@ -37,6 +38,7 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 1g
+    cpus: 2
     pids_limit: 256
     logging: *logging
     environment:
@@ -68,6 +70,7 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 1536m
+    cpus: 4
     pids_limit: 512
     logging: *logging
     environment:
@@ -86,6 +89,7 @@ services:
     image: libretime/icecast:2.4.4
     restart: unless-stopped
     mem_limit: 256m
+    cpus: 1
     pids_limit: 256
     logging: *logging
     environment:
@@ -99,6 +103,7 @@ services:
     restart: unless-stopped
     init: true
     mem_limit: 3g
+    cpus: 4
     pids_limit: 256
     logging: *logging
     environment:
@@ -119,6 +124,7 @@ services:
   #   restart: unless-stopped
   #   init: true
   #   mem_limit: 8g
+  #   cpus: 4
   #   logging: *logging
   #   environment:
   #     PUID: "568"
@@ -135,6 +141,7 @@ services:
   #   restart: unless-stopped
   #   init: true
   #   mem_limit: 8g
+  #   cpus: 4
   #   logging: *logging
   #   devices:
   #     - /dev/dri:/dev/dri
@@ -145,6 +152,7 @@ services:
     image: ghcr.io/f00d4tehg0dz/djarr-edge:latest
     restart: unless-stopped
     mem_limit: 256m
+    cpus: 1
     pids_limit: 256
     logging: *logging
     ports:

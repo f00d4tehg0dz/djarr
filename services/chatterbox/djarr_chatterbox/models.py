@@ -40,6 +40,27 @@ def base_lang(lang: str) -> str:
     return lang.lower().split("-")[0].split("_")[0]
 
 
+def cpu_threads(default_max: int = 4) -> int:
+    """Cores for one line: CHATTERBOX_THREADS, else up to 4 (less under a CPU limit)."""
+    try:
+        wanted = int(os.environ.get("CHATTERBOX_THREADS", "0"))
+    except ValueError:
+        wanted = 0
+    if wanted > 0:
+        return wanted
+    try:
+        cores = len(os.sched_getaffinity(0))
+    except AttributeError:
+        cores = os.cpu_count() or 1
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max":
+            cores = min(cores, max(1, int(int(quota) / int(period))))
+    except (OSError, ValueError):
+        pass
+    return max(1, min(default_max, cores))
+
+
 def gpu_files() -> dict:
     """What the container can see of an Intel/AMD GPU: /dev/dri and whether we may open it."""
     dri = Path("/dev/dri")
@@ -312,6 +333,15 @@ def keep_float32(model):
 class ChatterboxBackend:
     def __init__(self) -> None:
         self.device, self.warning = pick_device()
+        # torch uses every core on the host by default, which on a big NAS
+        # starves everything else while a line is read. CHATTERBOX_THREADS
+        # changes it (default 4, or fewer if the container has a CPU limit).
+        try:
+            import torch
+
+            torch.set_num_threads(cpu_threads())
+        except Exception as err:  # never worth losing the voice over
+            log.warning("couldn't set torch threads: %s", err)
         log.info("chatterbox will run on %s; /dev/dri: %s", self.device, gpu_files())
         self.sample_rate = 24000
         self._models: dict[str, object] = {}

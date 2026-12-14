@@ -10,8 +10,12 @@ ARG TORCH_VERSION=2.6.0
 # Chatterbox source, pinned. Installed without its deps so we skip its Gradio
 # demo and keep the torch build picked above.
 ARG CHATTERBOX_REF=ab55923c27757c90cfcc407baa57dc25a7d25217
+# NUMBA_CACHE_DIR: librosa compiles with numba and caches next to its own
+# files by default. The app user (PUID, 568 on TrueNAS) can't write there, so
+# every line failed with "cannot cache function ... no locator available".
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    MODELS_DIR=/models HF_HOME=/models/hf CHATTERBOX_DEVICE=auto
+    MODELS_DIR=/models HF_HOME=/models/hf CHATTERBOX_DEVICE=auto \
+    NUMBA_CACHE_DIR=/tmp/numba
 RUN apt-get update && apt-get install -y --no-install-recommends git libsndfile1 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

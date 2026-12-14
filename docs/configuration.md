@@ -143,6 +143,8 @@ With `kokoro`, languages Kokoro doesn't have fall back to Piper. With `chatterbo
 | `CHATTERBOX_EN_MODEL` | `auto` | Set on the chatterbox container. `auto` (Turbo on a GPU, Nano on a CPU), `nano`, `turbo` or `multilingual`. |
 | `CHATTERBOX_PAUSE_SCALE` | `1.0` | Set on the chatterbox container. Stretches every scripted pause. `1.5` makes them half as long again, `0.5` halves them. |
 | `CHATTERBOX_FILLER_BEATS` | `on` | Set on the chatterbox container. Adds a short beat after an "um" (or "let me think", etc.) the script didn't pause on. `off` to read them straight through. |
+| `VOICE_THREADS` | `4` | Set on the voice container. Cores Kokoro and Piper use per line (fewer if the container has a `cpus:` limit). Without a cap they grab every core on the box. |
+| `CHATTERBOX_THREADS` | `4` | Set on the chatterbox container. Same idea for Chatterbox on the CPU. |
 | `CHATTERBOX_DEVICE` | `auto` | Set on the chatterbox container. `auto`, `cpu`, `cuda`, `xpu` or `mps`. |
 
 ## Daily token budget
